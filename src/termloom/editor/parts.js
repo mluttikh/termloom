@@ -38,7 +38,7 @@ export function sectionIndex() {
     sec.scrollIntoView({ behavior: "smooth", block: "start" });
     sec.querySelector("input, textarea, select, summary")?.focus({ preventScroll: true });
   } }, label);
-  form.querySelector(":scope > .ed-sub")?.after(h("nav", { class: "ed-index-mini", "aria-label": "Jump to a section" }, targets.map(link)));
+  (form.querySelector(":scope > .ed-viewswitch") || form.querySelector(":scope > .ed-sub"))?.after(h("nav", { class: "ed-index-mini", "aria-label": "Jump to a section" }, targets.map(link)));
 }
 
 /** A form's less used sections, folded to one line that says what they hold ("Codes · 1 code"): only the
@@ -125,7 +125,7 @@ export function moreMenu(items) {
 }
 
 /** Above a form's name, as on the page: what kind it is. */
-export const kindLine = (kind) => h("p", { class: "ed-kind" }, PAGE_KINDS[kind] || "Property");
+export const kindLine = (kind, words = null) => h("p", { class: "ed-kind" }, PAGE_KINDS[kind] || "Property", words);
 
 export function renderMessage(title, text) {
   $("#ed-content").replaceChildren(h("h1", {}, title), h("p", {}, text));

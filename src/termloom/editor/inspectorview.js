@@ -188,9 +188,10 @@ export function drawStatusMark(form) {
 }
 
 /** The head of a term's form, which stays in view as you scroll: its name, its status, the version pill,
- * the module with its steward and the term's experts, and the open proposals of others that change it. */
-export function termHead(form, name, moduleTitle, view) {
-  const title = h("h1", {}, form.isNew ? `New term in ${moduleTitle}` : name || editor.id);
+ * the module with its steward and the term's experts, and the open proposals of others that change it. The rest
+ * comes from secondview.js: what the view is about, the identifier and the tabs of the word's two views. */
+export function termHead(form, name, moduleTitle, view, { means: about = null, ident = null, tabs = null } = {}) {
+  const title = h("h1", {}, form.isNew ? (form.forClass ? `New term for the class ${O.name(form.forClass)}` : `New term in ${moduleTitle}`) : name || editor.id);
   const [tone, words, means] = versionState(form, editor.file.path);
   const steward = moduleOf(form.module).steward;
   const experts = (form.experts || []).filter(Boolean);
@@ -213,13 +214,14 @@ export function termHead(form, name, moduleTitle, view) {
     } }, "Show changes");
   editor.changesLine = h("p", { class: "ed-changes-line small", "aria-live": "polite", hidden: true });
   return [h("div", { class: "ed-form-head" },
-    kindLine("term"),
+    kindLine("term", about),
     h("div", { class: "ed-form-title" }, title, statusMark(form), editor.pillEl, pending, h("span", { class: "ed-spacer" }), compare),
+    ident,
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone." : [
       h("a", { href: `#module=${form.module}` }, moduleTitle),
       steward ? ` · steward ${steward}` : "", experts.length ? ` · ${experts.length === 1 ? "expert" : "experts"} ${experts.join(", ")}` : "",
       " · ", readLink(form.iri), view ? " · " : "", view]),
-    editor.changesLine)];
+    editor.changesLine, tabs)];
 }
 
 // -- Show changes: what differs from the published version, marked at each field --------------------------
@@ -349,7 +351,7 @@ export function peek(list, at) {
   document.body.classList.remove("ed-inspector-closed");
   const d = entity(V, O, v);
   const page = h("div", { class: "ed-page ed-peek-page" });
-  page.innerHTML = pageHtml(d, { ...pageCtx(), history: null, file: d.path, source: "" });
+  page.innerHTML = pageHtml(d, { ...pageCtx(), views: true, history: null, file: d.path, source: "" });
   page.querySelectorAll("details.expert, .feedback, .fb-panel").forEach((x) => x.remove());
   const back = () => { renderInspector(iri, path, { form: true }); $(".ed-form a[href]")?.focus?.(); };
   const nav = (step, label) => h("button", { type: "button", class: "ed-btn small", disabled: !list[at + step], "aria-label": label, onclick: () => peek(list, at + step) }, step < 0 ? "‹" : "›");

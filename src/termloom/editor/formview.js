@@ -135,7 +135,7 @@ function refreshLive() {
   if (changes && !empty) readyToTry(V, O);
   const drawn = changes && !empty ? V.asIf([changes.own, ...changes.others], () => {
     const d = entity(V, O, formKey(), { provenance });
-    return d && { summary: summaryHtml(d, pageCtx(), { all: true }), page: tab === "page" ? pageHtml(d, { ...pageCtx(), history: null, file: changes.own.path, source: "" }) : "" };
+    return d && { summary: summaryHtml(d, pageCtx(), { all: true }), page: tab === "page" ? pageHtml(d, { ...pageCtx(), views: true, history: null, file: changes.own.path, source: "" }) : "" };
   }) : null;
   editor.summaryEl.innerHTML = drawn?.summary || "";
   // The page beside the form says it too.
@@ -407,6 +407,8 @@ function drawEffects() {
 export function discard() {
   if (!editor) return;
   editor.dirty = false;
-  if (editor.form.isNew) go(editor.onto ? `onto=${editor.form.module}` : `module=${editor.form.module}`);
+  const from = editor.form.isNew && (editor.form.forClass || (editor.form.kind === "class" && editor.form.term)); // made from the word's other view
+  if (from) go(`${pageHash(from)}&edit`);
+  else if (editor.form.isNew) go(editor.onto ? `onto=${editor.form.module}` : `module=${editor.form.module}`);
   else editor.reopen();
 }

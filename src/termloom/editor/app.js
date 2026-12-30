@@ -17,7 +17,7 @@ import { renderGroupForm } from "./groupview.js";
 import { changedFields, renderInspector } from "./inspectorview.js";
 import { load, loaded, loadRest } from "./loading.js";
 import { Vocabulary } from "./model.js";
-import { addTerm, go, mayChange, pageHash, renderTree, route, setDrawing, showChanges } from "./nav.js";
+import { addTerm, go, mayChange, pageHash, readingKey, renderTree, route, setDrawing, showChanges } from "./nav.js";
 import { Ontology } from "./ontology.js";
 import { renderPage } from "./pageview.js";
 import { openPalette, shortcut } from "./paletteview.js";
@@ -31,6 +31,7 @@ import { B, canWrite, editor, feedback, groupSeed, isDirty, isViewPath, lastHash
   setAnswers, setGuideFile, setState, side, V, views } from "./state.js";
 import { moduleSwitcher } from "./switcher.js";
 import { drawTree, fitSidebar, setModule, setSide, setSwitcher, showCurrent } from "./treeview.js";
+import { linkedWith } from "./twoviews.js";
 import { $, day, failed, h, MOD, notice, placeIcons } from "./ui.js";
 import { drawInbox, drawWaiting, refreshInbox, renderInbox } from "./workspaceview.js";
 
@@ -112,8 +113,8 @@ async function main() {
   document.addEventListener("keydown", shortcut);
   $("#ed-new-class").addEventListener("click", () => mayChange() && go(`newclass=${module}`));
   $("#ed-new-property").addEventListener("click", () => mayChange() && go(`newproperty=${module}`));
-  $("#ed-tab-terms").addEventListener("click", () => go(`module=${module}`));
-  $("#ed-tab-onto").addEventListener("click", () => go(`onto=${module}`));
+  $("#ed-tab-terms").addEventListener("click", () => go(otherView("terms") || `module=${module}`));
+  $("#ed-tab-onto").addEventListener("click", () => go(otherView("ontology") || `onto=${module}`));
   $("#ed-tab-articles").addEventListener("click", () => go(`articles=${module}`));
   $("#ed-tab-sources").addEventListener("click", () => go(`sources=${module}`));
   $("#ed-new-source").addEventListener("click", () => mayChange() && go("newsource="));
@@ -235,6 +236,16 @@ async function loadFeedback() {
   }
 }
 
+/** The address of the open word's view in the sidebar's list `to`: a term that is open goes to its class, and back. "" when
+ * there is none, or that list is shown already: then the button opens the module's page. */
+function otherView(to) {
+  const v = editor ? editor.form?.iri : readingKey();
+  const kind = V.terms.has(v) ? "term" : O.items.get(v)?.kind;
+  if (side === to || kind !== (to === "ontology" ? "term" : "class")) return "";
+  const [there] = linkedWith(V, O, kind, v);
+  return there ? pageHash(there) : "";
+}
+
 /** Someone wants to go elsewhere (`hash`) with unsaved changes: ask, where they are, whether to save them
  * first, discard them, or stay. */
 function askLeave(hash) {
@@ -314,7 +325,7 @@ function drawPage() {
     if (to) return location.replace(`#${to}`);
     return renderMessage("Not found", `Nothing here has the identifier ${params.iri}.`);
   }
-  const onto = ["class", "newclass", "newproperty", "individual", "newindividual", "onto", "classes"].some((k) => params[k] !== undefined);
+  const onto = ["class", "newclass", "newproperty", "individual", "newindividual", "onto", "classes", "noclass"].some((k) => params[k] !== undefined);
   if (articlesOn() && ["article", "newarticle", "articles", "articletodo"].some((k) => params[k] !== undefined)) {
     setSide("articles");
     if (params.articletodo !== undefined) return show("article", (x) => x.renderArticleTodo());
@@ -330,7 +341,7 @@ function drawPage() {
   }
   // the rest needs a module
   if (!S.modules.length && !["signin", "settings", "rules"].some((k) => params[k] !== undefined || hash === k)) return show("start", (x) => x.renderStart(params.start));
-  if (onto || params.term || params.group || params.newgroup || params.new !== undefined || params.table || params.board || params.mapping || params.module || params.map) setSide(onto ? "ontology" : "terms");
+  if (onto || params.term || params.group || params.newgroup || params.new !== undefined || params.noterm || params.table || params.board || params.mapping || params.module || params.map) setSide(onto ? "ontology" : "terms");
   if (params.module) setModule(params.module);
   if (params.onto) { setModule(params.onto); return show("ontology", (x) => x.renderOntoWelcome(params.onto)); }
   if (params.map !== undefined) { if (params.map) setModule(params.map); return show("ontology", (x) => x.renderMap(params.map, params.classes !== undefined ? "classes" : "terms")); }
@@ -339,6 +350,12 @@ function drawPage() {
     if (item && item.module) setModule(item.module);
     if (!item) return renderMessage("Not found", `There is no class or property "${params.class}".`);
     return modeOf(params) === "read" ? renderPage(item.iri) : show("ontology", (x) => x.openItem(item.iri));
+  }
+  if (params.noclass || params.noterm) { // the view of a word that isn't there yet
+    const x = params.noclass ? V.terms.get(S.baseIri + params.noclass) || V.terms.get(params.noclass) : O.items.get(S.ontologyNs + params.noterm) || O.items.get(params.noterm);
+    if (!x) return renderMessage("Not found", `There is nothing with the identifier "${params.noclass || params.noterm}".`);
+    if (x.module) setModule(x.module);
+    return show("second", (s) => s.renderMissing(params.noclass ? "class" : "term", x.iri));
   }
   if (params.newclass) {
     setModule(params.newclass);
@@ -377,7 +394,7 @@ function drawPage() {
   if (params.new !== undefined) { // without a module: that of the entity it is near, or the one that is open
     const at = params.new || (V.terms.get(params.near) || O.items.get(params.near) || {}).module || module;
     setModule(at);
-    return show("term", (x) => x.openNew(at, params.under ? [S.baseIri + params.under] : [], { name: params.name, definition: params.definition, answers: params.answers }));
+    return show("term", (x) => x.openNew(at, params.under ? [S.baseIri + params.under] : [], { name: params.name, definition: params.definition, answers: params.answers, forClass: params.for ? (O.items.get(S.ontologyNs + params.for) || O.items.get(params.for))?.iri : "" }));
   }
   if (params.table) { setModule(params.table); return show("table", (x) => x.renderTable(params.table)); }
   if (params.board) { setModule(params.board); return show("board", (x) => x.renderBoard(params.board)); }

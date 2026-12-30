@@ -861,7 +861,10 @@ export class Vocabulary {
       : this.fileChanges(this.terms.get(form.iri), file, target);
     const systems = this.systemChanges(target); // a new code system, declared in the module's _scheme.ttl
     // Its groups: each group's own file (groups.js), as Move changes two files.
-    return [...own, ...(systems ? [systems] : []), ...this.membershipChanges(target.iri, form.groups || [], had)];
+    const linked = form.isNew && form.forClass && this.ontology?.items.get(form.forClass); // made for a class that had no term
+    const f = linked && this.files.get(linked.path);
+    const cls = f ? [{ path: linked.path, text: this.write([...f.triples, [iri(linked.iri), iri(NS.dcterms + "subject"), iri(target.iri)]], f.prefixes) }] : [];
+    return [...own, ...cls, ...(systems ? [systems] : []), ...this.membershipChanges(target.iri, form.groups || [], had)];
   }
 
   /** Can term `t` be deleted? `officialTexts` are files of the official version (the term may be in any

@@ -35,7 +35,7 @@ Not everything is there:
   ontology, or when it has classes. Every field of a term is there in every module.
 - **The *Sources* tab** lists what your definitions and articles rest on. [More about sources](../stewards/sources.md)
 - **Essentials or Full.** *Full* has every field and action. *Essentials* has what most people need to
-  describe a term, and leaves out *In the ontology*, *Used by*, *Technical details*, the module and the *File*
+  describe a term, and leaves out *+ The class*, *Used by*, *Technical details*, the module and the *File*
   tab. In that view, **More actions** marks merging, moving a branch, changing the identifier and deleting as
   *Full view*. Choose under *View* on the Workspace. *What's hidden* lists it all, and ⌘K finds every action
   in both.

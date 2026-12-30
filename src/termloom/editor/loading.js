@@ -20,6 +20,7 @@ const PARTS = {
   replaced: () => import("./replacedview.js"), // what still rests on a source that was replaced
   review: () => import("./reviewroomview.js"),
   rules: () => import("./termrulesview.js"),
+  second: () => import("./secondview.js"), // a word's other view, when it has no class or term yet
   settings: () => import("./settingsview.js"),
   sheet: () => import("./sheet.js"),
   source: () => import("./sourceview.js"), // the project's sources: the list, and the form of one

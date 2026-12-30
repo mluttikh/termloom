@@ -1137,7 +1137,7 @@ export function day(iso) {
 }
 
 /** prefix:name for an IRI, with the longest namespace that fits. */
-function curie(V, v) {
+export function curie(V, v) {
   const fit = Object.entries(V.s.prefixes || {}).filter(([, ns]) => v.startsWith(ns) && v.length > ns.length).sort((a, b) => b[1].length - a[1].length)[0];
   return fit ? `${fit[0]}:${v.slice(fit[1].length)}` : v;
 }

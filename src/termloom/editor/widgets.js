@@ -312,7 +312,7 @@ export function picker(form, key, { single = false, ro = false, source = SOURCES
       source.href(i) ? h("a", { href: source.href(i), title: terms ? "Have a look beside the form; with Ctrl or ⌘, go there" : null,
         onclick: terms ? (e) => { if (!(e.metaKey || e.ctrlKey || e.shiftKey) && peek(values(), n)) e.preventDefault(); } : null }, source.label(i)) : source.label(i),
       ro ? null : h("button", { type: "button", "aria-label": `Remove ${source.label(i)}`, onclick: () => set(values().filter((_, m) => m !== n)) }, "×"))),
-    ...(source.explain ? values().map(source.explain) : []),
+    ...(source.explain ? values().map(source.explain).filter(Boolean) : []),
     ...((single && values().length) || (max !== null && values().length >= max) ? [] : [input]), menu);
   }
   draw();

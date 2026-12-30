@@ -32,7 +32,7 @@ export function renderPage(v) {
   const inData = usesOf(dataUse, v);
   const article = h("div", { class: "ed-page" });
   article.innerHTML = pageHtml(d, {
-    ...pageCtx(),
+    ...pageCtx(), views: true,
     moduleHref: (m) => `#${kind === "term" || kind === "group" ? "module" : "onto"}=${encodeURIComponent(m.id)}`,
     history: null, file: d.path, source: V.files.get(d.path)?.text || "",
     slots: { connections: '<div class="lens-slot"></div>', inData: inData.length ? '<div class="ed-in-data"></div>' : "" },

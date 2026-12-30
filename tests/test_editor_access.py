@@ -110,7 +110,7 @@ def test_a_term_form_keeps_its_head_in_view():
     """A term's form has a head that stays in view: its name, a version pill that says where
     the term is (published, in your changes, in review, deprecated) and follows a save, the steward and the
     proposals of others that change it."""
-    assert "...termHead(form, name, moduleTitle, view)" in body("renderForm")
+    assert "...termHead(form, name, moduleTitle, view, {" in body("renderForm")
     head = body("termHead")
     assert "versionState(" in head and "steward" in head and "Pending changes (" in head
     state = body("versionState")
@@ -209,7 +209,7 @@ def test_essentials_is_a_choice_that_says_what_it_hides():
     structural actions instead of leaving them out, and the palette keeps them all."""
     assert 'localStorage.getItem(VIEW_KEY) === "essentials"' in APP
     assert "ESSENTIALS_HIDES" in body("essentialsForm") and "ESSENTIALS_HIDES" in body("whatsHidden")
-    assert "holds[title]" in body("essentialsForm")
+    assert "!O.classesOfTerm(form.iri).length" in body("essentialsForm") and "!essentials()" in body("formTabs")  # the tab of a class that is there stays
     actions = body("termActions")
     assert "fullOnly(what)" in actions and "· Full view" in actions
     assert "viewSwitch()" in body("renderInbox")

@@ -11,9 +11,24 @@ list. Saving, moving, deleting and undoing work as for terms.
 | What you make | Start from |
 | --- | --- |
 | A class for a term that your questions name | **Make a class** under *What to do next*, on the module's page |
-| A class for another term | **Model as a class** on the term's form. The names and definitions come along |
+| A class for another term | **+ The class**, at the top of the term's form |
+| A term for a class | **+ The term**, at the top of the class's form |
 | A property of a class | **+ Property** on the class's form |
 | A member of a class | **+ Individual** on the class's form |
+
+## A class for a term
+
+A word that is a term and a class has two tabs under its name: *The term* and *The class*. Each is a form with its own identifier, status
+and Save. The tree at the left goes along: the terms beside *The term*, and the classes beside *The class*. The other way round, **Ontology**
+above the tree opens the class of the term that is open.
+
+Has the word no class yet? Then the tab is **+ The class**. It says when a class is useful, and **Make the class** opens its form, with the
+names and the definition of the term. If the broader term has a class, the new class starts below it. Keep it there only if every member is one: every
+return shipment is a shipment, but a proof of delivery isn't a delivery. Nothing is saved until you click **Add class**.
+
+**+ The term** does the same for a class without a term. Saving the new term also writes the link in the class's file.
+
+A module without an ontology has no tabs.
 
 ## A class
 

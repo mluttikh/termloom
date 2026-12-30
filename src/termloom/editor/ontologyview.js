@@ -30,10 +30,12 @@ import { placeHelp } from "./placeview.js";
 import { remember, slowWay } from "./prefs.js";
 import { changesNow, nothingToSave, refreshChanges, removedOf, saveButtons, savedAt, savedNote, saveFirst, saveStatus,
   saveThen } from "./saving.js";
+import { formTabs, ident, viewWords } from "./secondview.js";
 import { sourceList } from "./sourcelist.js";
 import { B, canWrite, changed, editor, langName, moduleOf, moduleTitle, O, S, setState, SHP, snapshotFiles, V, views,
   what } from "./state.js";
 import { NS } from "./turtle.js";
+import { classesAbove } from "./twoviews.js";
 import { $, clone, failed, h, notice, plainError, toast } from "./ui.js";
 import { picker, SOURCES } from "./widgets.js";
 
@@ -178,6 +180,7 @@ export async function openItem(v) {
 
 export function openNewItem(moduleId, kind, opts) {
   const form = O.newForm(moduleId, kind, opts);
+  if (kind === "class" && form.term && !form.superclasses.length) form.superclasses = classesAbove(V, O, form.term);
   if (kind === "class") form.checks = { path: "", node: null, rows: [], isNew: true };
   const name = form.labels[S.defaultLanguage] || "";
   setState({ editor: { onto: true, form, original: null, file: { path: "", sha: null, text: "", prefixes: {}, triples: [] },
@@ -378,10 +381,12 @@ export function renderItemForm() {
   const view = form.isNew ? null : h("a", { href: S.siteUrl ? S.siteUrl + page : "../" + page, target: "_blank", rel: "noopener", class: "small" }, "View on the website");
   $("#ed-content").replaceChildren(h("form", { class: "ed-form", onsubmit: (e) => { e.preventDefault(); saveItem(); } },
     form.isNew || form.kind !== "class" ? null : breadcrumbs(form.iri, (v) => (O.items.get(v)?.parents || []).filter((p) => O.items.has(p)), (v) => O.name(v), itemHref),
-    kindLine(form.kind),
-    h("div", { class: "ed-form-title" }, h("h1", {}, form.isNew ? `New ${what(form.kind)} in ${moduleTitle(form.module)}` : name || editor.id), statusMark(form)),
+    kindLine(form.kind, viewWords(form.kind)),
+    h("div", { class: "ed-form-title" }, h("h1", {}, form.isNew ? (isClass && form.term ? `New class for the term ${V.label(form.term)}` : `New ${what(form.kind)} in ${moduleTitle(form.module)}`) : name || editor.id), statusMark(form)),
+    form.isNew ? null : ident(form.iri),
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone."
       : [moduleTitle(form.module), " · ", readLink(form.iri), view ? " · " : "", view]),
+    isClass ? formTabs(form, name, ro) : null,
     liveSummary(),
     ...sections, detailsBox, effectsBox(consequences), problems,
     ro ? h("p", { class: "muted" }, B ? `You can't change this ${what(form.kind)} here.` : ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."])

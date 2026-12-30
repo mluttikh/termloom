@@ -801,6 +801,16 @@ body.ed-has-inspector.ed-inspector-closed .ed-main { grid-template-columns: 300p
 .ed-viewswitch a:hover { color: var(--ink); border-bottom-color: var(--control-line); text-decoration: none; }
 .ed-viewswitch a.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
 .ed-mod-bar .ed-menu-list { bottom: auto; top: calc(100% + 6px); left: auto; right: 0; } /* in a head at the right edge: down and leftwards */
+/* The two views of a word (secondview.js): its tabs under the name, and its identifier. */
+.ed-word-views { flex-wrap: wrap; margin: 10px 0 0; border-bottom: 1px solid var(--line); }
+.ed-word-views a { display: flex; align-items: center; min-height: 36px; box-sizing: border-box; }
+.ed-form-head .ed-word-views { margin-bottom: -10px; border-bottom: 0; } /* the head has the line */
+:is(.ed-form, .ed-missing) > .ed-word-views { margin: 0 0 14px; }
+.ed-word-views .ed-view-add:not(.on) { font-weight: 400; color: var(--accent); }
+.ed-kind-means { font-weight: 400; }
+.ed-ident { display: flex; align-items: center; gap: 2px; margin: 0; color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.ed-missing { max-width: 780px; }
+.ed-peek-page .views { display: none; } /* beside the form, whose own tabs do this */
 /* The Workspace: the Inbox beside Your work (renderInbox). */
 .ed-ws-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 40px; }
 @media (min-width: 1240px) { .ed-ws-cols { grid-template-columns: minmax(0, 1fr) 260px; } }

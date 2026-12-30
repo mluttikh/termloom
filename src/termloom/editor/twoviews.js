@@ -22,6 +22,19 @@ export function otherSide(V, d) {
   return d.kind === "term" ? d.classes : d.kind === "class" ? d.terms.filter((k) => V.terms.has(k)) : [];
 }
 
+/** The keys on the other side of `v`: the classes of a term (`kind` "term"), or the terms of a class. */
+export function linkedWith(V, O, kind, v) {
+  const found = kind === "term" ? O.g.subjects(CONCEPT_LINK, node(v)).filter((x) => O.items.get(x.v)?.kind === "class")
+    : O.g.objects(node(v), CONCEPT_LINK).filter((x) => named(x) && V.terms.has(x.v));
+  return [...new Set(found.map((x) => x.v))].sort((a, b) => (kind === "term" ? O.name(a).localeCompare(O.name(b)) : V.label(a).localeCompare(V.label(b))));
+}
+
+/** Where a new class of `term` could go, as its term is placed: the classes of its broader terms. To check: a narrower term
+ * isn't always a kind of the broader one. */
+export const classesAbove = (V, O, term) => [...new Set((V.terms.get(term)?.broader || []).flatMap((b) => linkedWith(V, O, "term", b)))];
+/** The same for a new term of `cls`: the terms of its broader classes. */
+export const termsAbove = (V, O, cls) => [...new Set((O.items.get(cls)?.parents || []).flatMap((b) => linkedWith(V, O, "class", b)))];
+
 /** Whether both have the same definition: true, false, or null when one of them has none in the language `lang`. */
 export function sameDefinition(O, a, b, lang) {
   const texts = (k) => O.g.objects(node(k), NS.skos + "definition").filter((o) => o.t === "lit" && (o.lang || lang) === lang).map((o) => o.v.replace(/\s+/g, " ").trim());

@@ -46,7 +46,7 @@ export function addWords(formEl, kind = "") {
       if (fold && !words.hidden) fold.open = true;
       try { localStorage.setItem(OPENED_KEY, JSON.stringify([...now])); } catch { /* private mode */ }
     } }, "?");
-    if (head.childNodes.length > 1 && head.tagName !== "SPAN") head.firstChild.after(" ", button); // before "How this works"
+    if (head.childNodes.length > 1 && head.tagName !== "SPAN" && !head.classList.contains("ed-kind")) head.firstChild.after(" ", button); // before "How this works"
     else head.append(" ", button);
     // Below its field, so that the field stays where it is; below a heading, as what follows can be long.
     if (box) box.after(words);

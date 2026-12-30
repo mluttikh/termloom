@@ -44,11 +44,12 @@ the term, and its definition stays as it is when the term's changes. `termloom c
 
 The two hierarchies often look alike, but they don't have to: *broader* means "a more general term"
 (*Delivery* is broader than *Proof of delivery*), while *subclass* means "every member is also a
-member of" (every pallet is a shipping unit). termloom doesn't copy one into the other.
+member of" (every pallet is a shipping unit). termloom doesn't copy one into the other. When you make a class from a term in the editor, it proposes the class of the
+broader term as its superclass. Keep it only if every member is one of those too.
 
 ## One word, two views
 
-On the website, a word that is a term and a class has two views at the top of its page:
+On the website and in the editor, a word that is a term and a class has two views at the top of its page:
 
 - **The term**: what people mean by the word. It has the other names, how to use it, examples and the broader and narrower terms.
 - **The class**: the things themselves, and what is true of every one of them. It has the rules, the properties and the
@@ -59,6 +60,9 @@ two trees differ. In the demo, *Inbound shipment* is a narrower term of *Shipmen
 without a term.
 
 The search shows such a word once, as *Term and class*, if both have the same name.
+
+In the editor, a term without a class has **+ The class** beside *The term*, and a class without a term has **+ The term**. It says when a second
+view is useful, and makes it. See [Make a class for a term](../guides/editor/classes-and-properties.md#a-class-for-a-term).
 
 ## Which terms become a class
 

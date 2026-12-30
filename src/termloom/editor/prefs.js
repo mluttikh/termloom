@@ -48,7 +48,7 @@ const VIEW_KEY = "termloom.editor.view";
 export const essentials = () => { try { return localStorage.getItem(VIEW_KEY) === "essentials"; } catch { return false; } };
 /** What Essentials hides: [its name, what it is, the section's title on the form (if it is one)]. */
 export const ESSENTIALS_HIDES = [
-  ["In the ontology", "The classes that model the term, for data and AI. Shown when it has one.", "In the ontology"],
+  ["The tab to make a class", "For a term that data has to describe. When it has a class, the tab The class is there.", null],
   ["Used by", "What refers to the term: other terms, classes and data. Check it before changing what a term means.", "Used by"],
   ["Technical details", "The identifier, the file, and what it says that the form has no field for. Also the File tab beside the form.", "Technical details"],
   ["Module", "Moving a term to another module.", null],

@@ -15,14 +15,16 @@ import { articlesAfterSave, assistBox, discard, effectsBox, liveSummary, markDir
 import { load } from "./loading.js";
 import { renderInspector, termHead } from "./inspectorview.js";
 import { LINK_KINDS, slugify, TEXT_FIELDS, Vocabulary } from "./model.js";
-import { addTerm, go, itemHref, pageCtx, pageHash, renderTree, termUrl } from "./nav.js";
+import { addTerm, go, pageCtx, pageHash, renderTree, termUrl } from "./nav.js";
 import { entity, moreHtml } from "./page.js";
 import { breadcrumbs, foldSections, moreMenu, plural, renderMessage } from "./parts.js";
 import { essentials, ESSENTIALS_HIDES, remember, setView, slowWay, whatsHidden } from "./prefs.js";
 import { answerChange, answersNote, requestNamed } from "./requestsview.js";
+import { formTabs, ident, viewWords } from "./secondview.js";
 import { nothingToSave, refreshChanges, saveButtons, savedAt, savedNote, saveStatus, saveThen } from "./saving.js";
-import { B, canWrite, editor, hasOntology, justAdded, langName, moduleOf, moduleTitle, O, pendingAction, S,
+import { B, canWrite, editor, hasOntology, justAdded, langName, moduleOf, O, pendingAction, S,
   setAnswers, setState, V } from "./state.js";
+import { termsAbove } from "./twoviews.js";
 import { $, clone, failed, h, notice, plainError, toast } from "./ui.js";
 import { exampleList, extraTexts, keptSection, matchingNotes, notesSection, otherNotes, picker, SOURCES,
   usageRules } from "./widgets.js";
@@ -56,9 +58,19 @@ export async function openTerm(iriValue) {
 export function openNew(moduleId, broader, start = {}) {
   const form = V.newForm(moduleId, broader);
   if (start.name) form.labels[S.defaultLanguage] = start.name; // from a request from data, say
+  if (start.forClass) fromClass(form, start.forClass);
   if (start.definition) form.definitions[S.defaultLanguage] = start.definition;
-  setState({ editor: { form, original: null, file: { path: "", sha: null, text: "", prefixes: {}, triples: [] }, id: start.name ? slugify(start.name) : "", idTouched: false, dirty: !!start.name && canWrite, readOnly: !canWrite, answers: requestNamed(start.answers, start.definition), ...FORM } });
+  setState({ editor: { form, original: null, file: { path: "", sha: null, text: "", prefixes: {}, triples: [] }, id: slugify(form.labels[S.defaultLanguage] || ""), idTouched: false, dirty: !!(start.name || start.forClass) && canWrite, readOnly: !canWrite, answers: requestNamed(start.answers, start.definition), ...FORM } });
   renderForm();
+}
+
+/** A new term for a class that has none: what the class says already, below the terms of its broader classes. Saving
+ * links the class to it (model.js saveChanges). */
+function fromClass(form, cls) {
+  const item = O.items.get(cls);
+  const has = O.toForm(cls, V.files.get(item.path).triples, item.module);
+  Object.assign(form, clone({ forClass: cls, labels: has.labels, definitions: has.definitions, synonyms: has.otherNames, quotedFrom: has.quotedFrom, sources: has.sources }));
+  if (!form.broader.length) form.broader = termsAbove(V, O, cls);
 }
 
 export function renderForm() {
@@ -168,11 +180,10 @@ export function renderForm() {
   $("#ed-sb-save").textContent = status.textContent;
 
   const view = form.isNew ? null : h("a", { href: termUrl(editor.id), target: "_blank", rel: "noopener", class: "small" }, "View on the website");
-  const showOntology = hasOntology(form.module) || O.classesOfTerm(form.iri).length > 0;
   $("#ed-content").replaceChildren(h("form", { class: "ed-form", onsubmit: (e) => { e.preventDefault(); save(); } },
     form.isNew ? null : breadcrumbs(form.iri, (v) => (V.terms.get(v)?.broader || []).filter((b) => V.terms.has(b)), (v) => V.label(v),
       (v) => `#term=${encodeURIComponent(V.terms.get(v).id)}`),
-    ...termHead(form, name, moduleTitle, view),
+    ...termHead(form, name, moduleTitle, view, { means: viewWords("term"), ident: form.isNew ? null : ident(form.iri), tabs: formTabs(form, name, ro) }),
     added,
     answersNote(editor.answers),
     liveSummary(),
@@ -223,7 +234,6 @@ export function renderForm() {
     V.groups.size || form.groups.length ? h("section", { class: "ed-section" }, h("h2", {}, "Groups"),
       field(TITLES.group, "Groups of terms this one is in, such as the load carriers a system offers. Saving changes the groups too.",
         picker(form, "groups", { ro, source: SOURCES.group }), "groups")) : null,
-    form.isNew || !showOntology ? null : ontologySection(form, ro),
     usedBySection(form),
     others.length ? h("section", { class: "ed-section" }, h("h2", {}, "Other languages"),
       ro ? null : aiBox(form, "translations"),
@@ -274,12 +284,11 @@ export function renderForm() {
 /** Essentials: the parts of the form ESSENTIALS_HIDES names are out of the way, unless they hold
  * something for this term, and a line says so, with What's hidden and the way to Full view. */
 function essentialsForm(formEl, form, detailsBox) {
-  const holds = { "In the ontology": O.classesOfTerm(form.iri).length > 0 };
-  const hid = [];
+  const hid = hasOntology(form.module) && !O.classesOfTerm(form.iri).length ? [ESSENTIALS_HIDES[0][0]] : []; // its tab (secondview.js)
   for (const sec of formEl.querySelectorAll(":scope > .ed-section")) {
     const title = sec.querySelector(":scope > h2, :scope > summary > h2, :scope > summary > strong")?.firstChild?.textContent;
     const hide = ESSENTIALS_HIDES.find(([, , t]) => t && t === title);
-    if (hide && !holds[title]) { sec.hidden = true; hid.push(hide[0]); }
+    if (hide) { sec.hidden = true; hid.push(hide[0]); }
   }
   const moduleField = formEl.querySelector('[data-field="module"]');
   if (moduleField && !form.isNew) { moduleField.hidden = true; hid.push("Module"); }
@@ -414,21 +423,11 @@ function termSummaries(form, lang, others) {
     },
     Codes: () => (form.codes.length ? plural(form.codes.length, "code") : "none"),
     Groups: () => (form.groups.length ? form.groups.map((g) => V.groupName(g)).join(", ") : "none"),
-    "In the ontology": () => { const c = O.classesOfTerm(form.iri); return c.length ? `modelled by ${c.map((k) => O.name(k)).join(", ")}` : "no class yet"; },
     "Used by": () => "what depends on it",
     "Other languages": () => others.map((l) => (has(form.labels[l]) ? l : `${l} missing`)).join(" · "),
     "Links to other vocabularies": () => (form.links.length ? plural(form.links.length, "link") : "none"),
     "Other facts": () => plural(form.kept.length, "statement"),
   };
-}
-
-/** On a term's form: the classes that model it, and a button to add one. */
-function ontologySection(form, ro) {
-  const classes = O.classesOfTerm(form.iri);
-  return h("section", { class: "ed-section" }, h("h2", {}, "In the ontology"),
-    h("p", { class: "ed-hint" }, classes.length ? "Classes that put this term into data:" : "No class models this term yet. Make it a class when data needs to describe such things: their properties and rules."),
-    classes.length ? h("ul", { class: "ed-classes" }, classes.map((c) => h("li", {}, h("a", { href: itemHref(c) }, O.name(c)), h("span", { class: "muted small" }, ` · ${moduleTitle(O.items.get(c).module)}`)))) : null,
-    ro ? null : h("button", { class: "ed-btn", type: "button", onclick: () => go(`newclass=${form.module}&term=${encodeURIComponent(editor.id)}`) }, "+ Model as a class"));
 }
 
 export async function save() {
@@ -481,7 +480,7 @@ export async function save() {
     editor.saving = false;
     await refreshChanges();
     savedAt.set(iriValue, new Date());
-    const said = isNew ? `Added "${name}"${answered ? `, the answer to ${answered.place}` : ""}.` : moved ? `Moved "${name}" to ${moduleTitle}.` : `Saved "${name}".${followedWords(changes)}${articlesAfterSave(toCheck)}`;
+    const said = isNew ? `Added "${name}"${answered ? `, the answer to ${answered.place}` : ""}.${form.forClass ? ` The class ${O.name(form.forClass)} is linked to it.` : ""}` : moved ? `Moved "${name}" to ${moduleTitle}.` : `Saved "${name}".${followedWords(changes)}${articlesAfterSave(toCheck)}`;
     toast(said);
     notice("");
     reportChecks(changes.map((c) => c.path));

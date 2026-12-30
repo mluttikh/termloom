@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
 import { entity, pageHtml } from "../../src/termloom/editor/page.js";
-import { formalNotation, placement, sameDefinition } from "../../src/termloom/editor/twoviews.js";
+import { classesAbove, formalNotation, linkedWith, placement, sameDefinition, termsAbove } from "../../src/termloom/editor/twoviews.js";
 import { SETTINGS } from "./fixtures/synthetic.mjs";
 
 const T = SETTINGS.baseIri, OT = SETTINGS.ontologyNs;
@@ -50,6 +50,27 @@ test("where the trees and definitions differ, both views say so", () => {
 test("a term with several classes names them in its views", () => {
   const { page } = setup({ "vocab/m/_ontology/Skid.ttl": cls("Skid", "; dcterms:subject t:pallet") });
   assert.match(page(T + "pallet"), /aria-current="page">The term<\/a><a [^>]*>The class Pallet<\/a><a [^>]*>The class Skid<\/a><\/nav>/);
+});
+
+test("the other view of a word, and where a new one could go", () => {
+  const { V, O } = setup({ "vocab/m/_ontology/Steel.ttl": cls("Steel", "; rdfs:subClassOf to:Pallet") });
+  assert.deepEqual([linkedWith(V, O, "term", T + "pallet"), linkedWith(V, O, "class", OT + "Pallet")], [[OT + "Pallet"], [T + "pallet"]]);
+  assert.deepEqual([linkedWith(V, O, "term", T + "euro"), linkedWith(V, O, "class", OT + "Steel")], [[], []]);
+  assert.deepEqual([classesAbove(V, O, T + "euro"), termsAbove(V, O, OT + "Steel")], [[OT + "Pallet"], [T + "pallet"]]);
+  assert.deepEqual([classesAbove(V, O, T + "unit"), termsAbove(V, O, OT + "Unit")], [[], []]);
+});
+
+test("a term made for a class is linked from the class's file, which keeps the rest", () => {
+  const path = "vocab/m/_ontology/Steel.ttl";
+  const { V } = setup({ [path]: cls("Steel", '; rdfs:subClassOf to:Pallet ; skos:definition "A steel one."@en') });
+  const form = { ...V.newForm("m", [T + "pallet"]), labels: { en: "Steel pallet" }, definitions: { en: "A pallet of steel." } };
+  assert.deepEqual(V.saveChanges(form, { id: "steel" }).map((c) => c.path), ["vocab/m/steel.ttl"]);
+  const changes = V.saveChanges({ ...form, forClass: OT + "Steel" }, { id: "steel" });
+  assert.deepEqual(changes.map((c) => c.path), ["vocab/m/steel.ttl", path]);
+  for (const c of changes) V.setFile(c.path, c.text);
+  assert.deepEqual(linkedWith(V, V.ontology, "term", T + "steel"), [OT + "Steel"]);
+  assert.match(changes[1].text, /subClassOf to:Pallet/);
+  assert.match(changes[1].text, /A steel one\./); // another definition stays: its form then asks which one is right
 });
 
 test("formal notation, in Manchester syntax", () => {

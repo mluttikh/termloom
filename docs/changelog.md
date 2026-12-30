@@ -20,6 +20,9 @@ of their own: `termloom check --fix` formats them.
   **Write a separate definition** for a class that has to be more precise; its file then has `cmns-av:adaptedFrom` with the term. A class that already had another definition keeps it.
 - **One identifier for a term and a class is information now, not a warning** ([`concept-as-class`](reference/validation-rules.md#concept-as-class)). SKOS and OWL 2 allow it. The
   message says what follows from it.
+- **The same two views in the editor.** *The term* and *The class* are tabs under the name, and the tree goes along. They replace the section *In the ontology*. A term without a class has
+  **+ The class**, which says when one is useful and makes it; a class without a term has **+ The term**. The identifier is under the name. See
+  [A class for a term](guides/editor/classes-and-properties.md#a-class-for-a-term).
 - **For who knows the standards**: the short identifier is under the name on every page, the facts say *SKOS concept* or *OWL class*, and classes and properties have a *Formal notation*
   (Manchester syntax, as in Protégé) that stays open once you opened it.
 - **26 commands in four groups, instead of 49 in one list.** `termloom` alone shows them. `check` does what `validate`, `fmt`, `tidy` and `reason` did: with `--fix` it repairs what it
@@ -64,6 +67,7 @@ of their own: `termloom check --fix` formats them.
 
 ### Fixed
 
+- **The form of a class said "null"** after each superclass from your own project. That word is gone.
 - **The base IRI must be a whole web address**, in `termloom init` and in `ontology.yaml`. With `notaniri`, the downloads got identifiers with the path of a folder on your computer.
 - **`termloom sheet import` reads files with semicolons**, as Excel writes them in many countries. It said that it imported 0 terms. A file without any terms is an error now, and
   terms that were there already are counted.
