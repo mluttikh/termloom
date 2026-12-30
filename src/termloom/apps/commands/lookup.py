@@ -16,7 +16,8 @@ KINDS = {"term": ("term",), "class": ("class",), "property": ("object", "datatyp
 STATUSES = ["draft", "approved", "deprecated", "withdrawn"]
 #: What `set --add` and `--remove` take, as people write it on the command line: the field's id in fields.js.
 LISTS = {"other-name": "otherName", "search-name": "searchName", "related": "related", "example": "example", "usage-rule": "usageRule", "source": "source",
-         "quoted-from": "quotedFrom", "expert": "expert", "note": "note", "history-note": "historyNote", "editor-note": "editorialNote"}
+         "quoted-from": "quotedFrom", "expert": "expert", "note": "note", "history-note": "historyNote", "editor-note": "editorialNote",
+         "code": "code"}
 
 
 def kind_of(item) -> str:
@@ -218,9 +219,10 @@ def cmd_set(args) -> int:
     from .. import api
 
     edits = _edits(args)
+    codes = any(map(_is_code, [*(args.add or []), *(args.remove or [])]))
     statements = {"subclass_of": args.subclass_of, "rules": args.rule, "defined_as": args.defined_as, "keys": args.key,
                   "divided_into": args.divided_into, "disjoint_with": args.disjoint_with, "values_under": args.values_under}
-    if sum(map(bool, (edits, any(statements.values()), args.layout))) > 1:
+    if sum(map(bool, (edits or codes, any(statements.values()), args.layout))) > 1:
         raise AuthoringError("These options belong to different things: a term, a class or a module. Change them one at a time.")
     if args.letters is not None and not args.layout:
         raise AuthoringError("--letters goes with --layout by-letter.")
@@ -230,13 +232,14 @@ def cmd_set(args) -> int:
         return set_layout(args)
     if any(statements.values()):
         return _set_class(args, statements)
-    if not edits:
+    if not edits and not codes:
         raise AuthoringError("Say what to change, such as --status approved or --definition \"…\". 'termloom set --help' lists it all.")
     project = api.load(args.project)
     views = project._read()
     term = _term(project, views, args.term)
     if not term:
         return 2
+    edits += _codes(project, views, term, args)
     try:
         made = project.apply([{**e, "term": term} for e in edits])
     except api.ProjectError as exc:
@@ -249,9 +252,15 @@ def cmd_set(args) -> int:
         return 0
     label = {str(k): views.view(k).label for k in views.concepts}
 
+    systems = _systems(project, views) if codes else {}
+
+    def one(v) -> str:
+        if isinstance(v, dict):  # a code
+            return f"{v['code']} ({systems.get(v['system'], v['system'])})" if v.get("system") else v["code"]
+        return label.get(str(v), str(v))
+
     def said(value) -> str:
-        values = value if isinstance(value, list) else [value]
-        return ", ".join(label.get(str(v), str(v)) for v in values) or "(none)"
+        return ", ".join(map(one, value if isinstance(value, list) else [value])) or "(none)"
 
     print(f"{label[term]}:")
     titles = {f.id: f.one for f in FIELDS}
@@ -270,6 +279,68 @@ def cmd_set(args) -> int:
         return 0
     print(f"Changed {', '.join(project._loaded.config.rel(p) for p in sorted(project.save()))}")
     return 0
+
+
+def _systems(project, views) -> dict[str, str]:
+    """What to call each code system (by IRI): its name, or its identifier when another has that name."""
+    from ...model.codes import code_systems
+
+    systems, main = code_systems(views.g, project._loaded.config), project._loaded.config.default_language
+    names = [s.name(main, main) for s in systems]
+    return {s.iri: n if names.count(n) == 1 else s.id for s, n in zip(systems, names, strict=True)}
+
+
+def _is_code(pair: list[str]) -> bool:
+    return pair[0].lower() == "code"
+
+
+def _codes(project, views, term: str, args) -> list[dict]:
+    """--add code and --remove code as one edit: the codes the term has then. A code is written as in the spreadsheet, ROAD (Transport codes),
+    or without its system when the project has only one."""
+    from rdflib import URIRef
+
+    from ...files.names import AuthoringError
+    from ...model.codes import Code, codes_of
+
+    pairs = [(do, pair[1]) for do, given in (("remove", args.remove), ("add", args.add)) for pair in given or [] if _is_code(pair)]
+    if not pairs:
+        return []
+    title = _systems(project, views)
+    systems = list(title)
+    base = project._loaded.config.base_iri
+    called = {x.casefold(): s for s, name in title.items() for x in (s.removeprefix(base), name)}
+    listed = ", ".join(title.values())
+
+    def said(c: Code) -> str:
+        return f"{c.code} ({title.get(c.system, c.system)})" if c.system else c.code
+
+    codes = codes_of(views.g, URIRef(term))
+    for do, value in pairs:
+        text = " ".join(value.split())
+        m = re.fullmatch(r"(.+?)\s*\(([^()]*)\)", text)
+        system = called.get(m[2].strip().casefold()) if m else None
+        code = m[1] if m and system else text
+        if not code:
+            raise AuthoringError(f"--{do} code needs a code, such as ROAD.")
+        if do == "remove":
+            found = [c for c in codes if c.code == code and system in (None, c.system)]
+            if len(found) != 1:
+                have = ", ".join(map(said, codes)) or "none"
+                raise AuthoringError(f"{'Say which one' if found else 'There is no code'} '{text}' to remove. Its codes: {have}.")
+            codes.remove(found[0])
+            continue
+        if system is None and len(systems) > 1:
+            raise AuthoringError(f"Say which code system '{text}' is in, such as: --add code \"{m[1] if m else text} ({title[systems[0]]})\". "
+                                 f"There are: {listed}.")
+        if system is None and m and systems:
+            raise AuthoringError(f"There is no code system '{m[2].strip()}'. There is: {listed}.")
+        new = Code(system if system is not None else systems[0] if systems else "", code)
+        other = next((str(c) for c in views.concepts if str(c) != term and new in codes_of(views.g, c)), "")
+        if other and new.system:
+            raise AuthoringError(f"{views.view(URIRef(other)).label} has the code {said(new)} already. A code means one term.")
+        if new not in codes:
+            codes.append(new)
+    return [{"edit": "setList", "field": "code", "to": [said(c) for c in sorted(codes)]}]
 
 
 def _set_class(args, statements: dict) -> int:
@@ -328,6 +399,8 @@ def _edits(args) -> list[dict]:
             field = LISTS.get(name.lower())
             if not field:
                 raise AuthoringError(f"--{do} doesn't take '{name}'. It takes: {', '.join(LISTS)}.")
+            if field == "code":
+                continue  # needs the project: _codes
             if field == "related":
                 out.append({"edit": f"{do}Link", "field": field, "to": value})
             else:

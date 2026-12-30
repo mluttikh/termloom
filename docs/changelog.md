@@ -3,6 +3,13 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
+## Unreleased
+
+### Added
+
+- **A code from the command line.** `termloom set air-transport --add code "AIR (Transport codes)"` gives a term a code, and `--remove code AIR` takes it away.
+  Until now you had to change the file by hand. The system can be left out when the project has only one. A code that another term has in the same system is refused.
+
 ## 0.25.0 (2026-12-30)
 
 **If you changed a rule in the editor before, look at it again.** When you changed only the number in *at least 26*, or the individuals in *one of*, the editor kept the

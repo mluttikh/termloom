@@ -225,3 +225,38 @@ def test_the_website_shows_codes(demo, tmp_path):
     [csv] = (out / "downloads").glob("*.csv")
     lines = csv.read_text().splitlines()
     assert lines[0].endswith(",codes") and any(x.startswith("road-transport,") and x.endswith(",ROAD (acme:transport-codes)") for x in lines)
+
+
+def test_a_code_from_the_command_line(demo, capsys):
+    from termloom.apps.cli import main
+
+    def run(*args):
+        code = main(["-C", str(demo), "set", *args])
+        said = capsys.readouterr()
+        return code, said.out + said.err
+
+    road = demo / "vocab/shipping/road-transport.ttl"
+    before = road.read_text()
+    code, out = run("road-transport", "--add", "code", "RD (Transport codes)", "--dry-run")
+    assert code == 0 and "code: ROAD (Transport codes) → RD (Transport codes), ROAD (Transport codes)" in out and road.read_text() == before
+    assert run("road-transport", "--remove", "code", "ROAD", "--add", "code", "RD (transport-codes)")[0] == 0
+    assert '"RD"^^acme:transport-codes' in road.read_text() and '"ROAD"' not in road.read_text()
+    assert "has that already" in run("road-transport", "--add", "code", "RD (Transport codes)")[1]
+    code, out = run("road-transport", "--add", "code", "RAIL (Transport codes)")
+    assert code == 2 and "Rail transport has the code RAIL (Transport codes) already. A code means one term." in out
+    assert "There is no code 'SEA' to remove. Its codes: RD (Transport codes)." in run("road-transport", "--remove", "code", "SEA")[1]
+
+
+def test_the_only_code_system_can_be_left_out(demo, capsys):
+    from termloom.apps.cli import main
+
+    def add(code):
+        return main(["-C", str(demo), "set", "road-transport", "--add", "code", code]), capsys.readouterr().err
+
+    assert add("RD")[0] == 0
+    assert '"RD"^^acme:transport-codes' in (demo / "vocab/shipping/road-transport.ttl").read_text()
+    assert add("R (Short codes)") == (2, "Error: There is no code system 'Short codes'. There is: Transport codes.\n")
+    scheme = demo / "vocab/shipping/_scheme.ttl"
+    scheme.write_text(scheme.read_text() + '\nacme:short-codes a rdfs:Datatype ; rdfs:label "Short codes"@en ; rdfs:isDefinedBy acme:shipping .\n')
+    code, err = add("R")
+    assert code == 2 and "Say which code system 'R' is in, such as: --add code \"R (Short codes)\"." in err

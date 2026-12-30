@@ -297,7 +297,7 @@ termloom set shipping --layout by-letter
 | `--broader` `TERM` | Its broader term, in place of the ones it has (repeatable) Can be given more than once. |
 | `--no-broader` | Make it a top term. |
 | `--replaced-by` `TERM` | For a retired term: what to use instead (repeatable) Can be given more than once. |
-| `--add` `('FIELD', 'VALUE')` | Add one of a list, such as: --add other-name skid (repeatable). FIELD: other-name, search-name, related, example, usage-rule, source, quoted-from, expert, note, history-note, editor-note. Can be given more than once. |
+| `--add` `('FIELD', 'VALUE')` | Add one of a list, such as: --add other-name skid (repeatable). FIELD: other-name, search-name, related, example, usage-rule, source, quoted-from, expert, note, history-note, editor-note, code. Can be given more than once. |
 | `--remove` `('FIELD', 'VALUE')` | Take one out of a list, with the same fields (repeatable) Can be given more than once. |
 | `--lang` `LANG` | The language of the texts you give (default: the project's first) Default: ``. |
 | `--dry-run` | Only show what would change. |

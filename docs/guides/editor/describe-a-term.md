@@ -20,6 +20,8 @@ one, or its broader term, have a code in a system and this one doesn't yet.
 The term's page shows its codes, and those of its narrower terms behind their names. So the page of *Transport
 mode* reads as its code list. A search finds a term by its code.
 
+From the command line: `termloom set "Road transport" --add code "ROAD (Transport codes)"`.
+
 **What can go wrong:** old data may still hold a code. So changing or removing one is a major change. Never
 give the code of a term to another term; [deprecate](retire-a-term.md#deprecate-a-term) the old one, and let
 it keep its code.

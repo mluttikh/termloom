@@ -58,6 +58,7 @@ termloom set pallet --lang nl --name Laadbord
 | give it another name | `--name`; the old name stays as another name, unless you add `--forget-old-name` |
 | put it under another term | `--broader`; it takes the place of the broader terms it has |
 | add to a list, or take something out | `--add FIELD VALUE` and `--remove FIELD VALUE`, such as `related`, `example`, `source` or `expert` |
+| give it a code | `--add code "ROAD (Transport codes)"`, or `--add code ROAD` when the project has one code system |
 | retire it | `--status deprecated --replaced-by "Euro pallet"` |
 | see it first | `--dry-run` |
 
