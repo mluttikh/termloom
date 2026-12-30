@@ -409,6 +409,22 @@ test("a small term's page: its siblings beside it, lighter, at most five then N 
   }
 });
 
+test("a value of a class is in the picture once: at its term, and on the class's own page at the class", () => {
+  const { V, O } = setup({
+    "vocab/m/crate.ttl": term("crate", 'skos:prefLabel "Crate"@en ; skos:broader t:unit'),
+    "vocab/m/_individuals/box.ttl": HEAD + 'i:box a owl:NamedIndividual, to:Unit ; rdfs:label "Box"@en ; dcterms:isReplacedBy t:crate ; rdfs:isDefinedBy t:m .\n',
+    "vocab/m/_ontology/Unit.ttl": cls("Unit", 'rdfs:label "Unit"@en ; dcterms:subject t:unit ; '
+      + "owl:equivalentClass [ a owl:Restriction ; owl:onProperty skos:broaderTransitive ; owl:hasValue t:unit ]"),
+  });
+  const at = (focus) => lensModel(V, O, focus, { context: true }).edges.filter((e) => e.from === T + "crate").map((e) => `${e.rel} ${short(e.to)}`);
+  assert.deepEqual(at(T + "unit"), ["broader unit"]);
+  assert.deepEqual(at(T + "crate"), ["broader unit"]); // the text of its page names the class
+  assert.deepEqual(at(OT + "Unit"), ["type Unit"]);
+  // An old identifier that points to the value: only on its own page.
+  assert.ok(!lensModel(V, O, OT + "Unit").nodes.some((n) => n.key === ID + "box"));
+  assert.ok(edge(lensModel(V, O, ID + "box"), "box", "type", "Unit"));
+});
+
 test("nothing to show: no figure", () => {
   const { V, O } = setup({ "vocab/m/alone.ttl": term("alone", 'skos:prefLabel "Alone"@en ; skos:topConceptOf t:m') });
   assert.equal(lensFigure(V, O, T + "alone"), "");

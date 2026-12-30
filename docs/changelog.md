@@ -68,6 +68,7 @@ of their own: `termloom check --fix` formats them.
   value at once, on the class's page, in rules, questions and test cards. In the editor it is a field under *Members*; on the command line, `termloom set TransportMode --values-under
   transport-mode`. What is published says the class of each value. `termloom check` warns of a value that exists twice
   ([`value-twice`](reference/validation-rules.md#value-twice)). See [Values of a class](guides/engineers/ontology.md#values-of-a-class).
+  The Connections picture has such a value once: at the term above it, and on the class's page at the class.
 - **Make a value that exists twice one, in the editor.** *Make it one…* moves the rules that use the individual to the term, keeps its names, and then removes the individual. An approved
   one stays as an old identifier that points to the term. **+ Value** on a class adds a term in the right place. When you make an individual with a word that is a term already, the editor asks
   whether it is one particular thing in the world. See [Members of a class](guides/editor/classes-and-properties.md#members-of-a-class).

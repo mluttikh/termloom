@@ -3,6 +3,7 @@
 @prefix acmeo: <https://example.org/acme/def/ontology/> .
 @prefix adms: <http://www.w3.org/ns/adms#> .
 @prefix admsstatus: <http://purl.org/adms/status/> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
@@ -11,6 +12,8 @@ acmeid:road
     a acmeo:TransportMode,
         owl:NamedIndividual ;
     rdfs:label "Road"@en ;
-    skos:definition "Transport by truck or van over public roads."@en ;
-    adms:status admsstatus:Completed ;
+    adms:status admsstatus:Deprecated ;
+    owl:deprecated true ;
+    dcterms:isReplacedBy acme:road-transport ;
+    skos:historyNote "Replaced on 2026-12-30: the term \"Road transport\" is the value now."@en ;
     rdfs:isDefinedBy acme:shipping .

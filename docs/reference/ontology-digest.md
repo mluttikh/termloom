@@ -317,7 +317,10 @@ Five entities and a group of the example project's digest (prefixes and modules 
    "schemes": [
     "https://example.org/acme/def/shipping"
    ],
-   "status": "approved"
+   "status": "approved",
+   "types": [
+    "https://example.org/acme/def/ontology/TransportMode"
+   ]
   }
  ],
  "format": "ontology-digest/1",

@@ -101,10 +101,10 @@ unsatisfiable-class:
 individual-fit:
   before: |
     acmeid:P-77 a acmeo:Parcel ;
-        acmeo:usesTransportMode acmeid:road .
+        acmeo:usesTransportMode acme:road-transport .
   after: |
     acmeid:ACME-1001 a acmeo:Shipment ;
-        acmeo:usesTransportMode acmeid:road .
+        acmeo:usesTransportMode acme:road-transport .
   new: [P-77, ACME-1001]
   say: >-
     Transport modes belong to shipments. From the first, a program concludes that parcel P-77 is a shipment. Say it of
@@ -117,7 +117,7 @@ value-twice:
         owl:onProperty skos:broaderTransitive ;
         owl:hasValue acme:transport-mode
     ] .
-    acmeid:road a acmeo:TransportMode ;
+    acmeid:by-road a acmeo:TransportMode ;
         dcterms:subject acme:road-transport .
   after: |
     acmeo:TransportMode owl:equivalentClass [
@@ -126,6 +126,7 @@ value-twice:
         owl:hasValue acme:transport-mode
     ] .
     acme:road-transport skos:broader acme:transport-mode .
+  new: [by-road]
   say: >-
     *Road transport* is under *Transport mode*, so the term is the value already. See
     [Values of a class](../guides/engineers/ontology.md#values-of-a-class).

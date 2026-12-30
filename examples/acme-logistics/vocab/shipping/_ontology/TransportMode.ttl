@@ -15,4 +15,9 @@ acmeo:TransportMode
         "De manier waarop een zending van de ene naar de andere plaats wordt verplaatst."@nl ;
     adms:status admsstatus:UnderDevelopment ;
     dcterms:subject acme:transport-mode ;
+    owl:equivalentClass [
+        a owl:Restriction ;
+        owl:hasValue acme:transport-mode ;
+        owl:onProperty skos:broaderTransitive
+    ] ;
     rdfs:isDefinedBy acme:shipping .

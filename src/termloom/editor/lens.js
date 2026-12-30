@@ -187,7 +187,15 @@ export function lensModel(V, O, focus, { open = [], hidden = [], max = 120, fold
     const nowIds = new Set(now.map(edgeId)), wasIds = new Set(was.map(edgeId));
     return [...now.map((e) => (wasIds.has(edgeId(e)) ? e : { ...e, diff: "added" })), ...was.filter((e) => !nowIds.has(edgeId(e))).map((e) => ({ ...e, diff: "removed" }))];
   };
-  const edgesAt = (k) => cache.get(k) || cache.set(k, compute(k).filter((e) => !off.has(e.rel))).get(k);
+  // A value is under its term, and a member of the class of that term: twice the same, which pulls a picture apart. The class's
+  // picture has it at the class; every other one at the term.
+  // An old identifier that points to such a value is left out as well: its own page has it.
+  const twice = ({ from, to, rel }) => {
+    if (rel === "type" && from !== focus && O.g.objects(node(from), NS.dcterms + "isReplacedBy").some((o) => (valueIndex(O.g).of.get(to) || []).includes(o.v))) return true;
+    if (rel === "type") return to !== focus && (valueIndex(O.g).tops.get(to) || []).some((top) => from !== top && V.terms.has(from) && O.g.has(node(to), CONCEPT_LINK, node(top)));
+    return rel === "broader" && (valueIndex(O.g).tops.get(focus) || []).includes(to) && O.g.has(node(focus), CONCEPT_LINK, node(to));
+  };
+  const edgesAt = (k) => cache.get(k) || cache.set(k, compute(k).filter((e) => !off.has(e.rel) && !twice(e))).get(k);
   const name = (k) => (kindOf(V, O, k) ? nameOf(V, O, k, lang) || O.name(k) : before ? nameOf(before.V, before.O, k, lang) || before.O.name(k) : O.name(k));
   const include = (k) => {
     if (nodes.has(k)) return true;

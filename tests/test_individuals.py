@@ -191,7 +191,7 @@ def test_data_is_checked_against_the_classes_checks(tmp_path):
     bad = tmp_path / "bad.ttl"
     bad.write_text("""@prefix acmeo: <https://example.org/acme/def/ontology/> .
 <https://example.org/x/1> a acmeo:Shipment ; acmeo:trackingNumber "X-1" ;
-    acmeo:usesTransportMode <https://example.org/acme/id/road> .
+    acmeo:usesTransportMode <https://example.org/acme/def/road-transport> .
 <https://example.org/x/2> a acmeo:Shipment ; acmeo:trackingNumber "ACME-2" ;
     acmeo:usesTransportMode <https://example.org/acme/def/ontology/Shipment> .
 """, encoding="utf-8")

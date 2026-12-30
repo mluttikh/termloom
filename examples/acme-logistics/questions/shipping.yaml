@@ -43,10 +43,10 @@
 
 - question: Which transport modes can a shipment use?
   query: SELECT ?mode WHERE { ?mode a acmeo:TransportMode }
-  expect: [road, rail, sea, air]
+  expect: [road-transport, rail-transport, sea-transport, air-transport]
 
 - question: Which shipments go by road?
-  query: SELECT ?s WHERE { ?s acmeo:usesTransportMode acmeid:road }
+  query: SELECT ?s WHERE { ?s acmeo:usesTransportMode acme:road-transport }
   expect: [https://example.org/acme/data/S-1001]
   data: examples/shipments.ttl
 
@@ -56,5 +56,5 @@
 - test: No Pallet is a Container
 - test: Every Shipment has shipper exactly 1 Shipper
 - test: Every Shipment contains unit a Shipping unit
-- test: Road is a Transport mode
+- test: Road transport is a Transport mode
 - test: Every Shipment has carrier a Carrier

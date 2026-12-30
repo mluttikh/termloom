@@ -133,7 +133,7 @@ termloom check --data examples/shipments.ttl   # data against the classes' check
 ```
 
 `--data` takes Turtle, JSON-LD, N-Triples or RDF/XML files. The ontology and its individuals are
-mixed in, so a check for *Transport mode* accepts `acmeid:road`, and a check for *Party* accepts a
+mixed in, so a check for *Transport mode* accepts `acme:road-transport`, and a check for *Party* accepts a
 *Carrier*. Only problems with the things the files describe are reported, in words: *Shipment 12: gross weight
 is missing*. A check with its own message (`sh:message`) says that message.
 

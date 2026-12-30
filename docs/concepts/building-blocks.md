@@ -306,7 +306,7 @@ What makes something a member. Whatever fits the definition is one, even if nobo
 --8<-- "docs/assets/pictures/full-definition.svg"
 </div>
 
-*Road shipment* is defined as: a shipment that uses the transport mode *Road*. It works in both directions. Every road shipment
+*Road shipment* is defined as: a shipment that uses the transport mode *Road transport*. It works in both directions. Every road shipment
 is a shipment that goes by road, and every shipment that goes by road is a road shipment. So when the data says only that ACME-1002 is a
 shipment and goes by road, a reasoner adds that it is a road shipment. A [rule](#rules) works in one direction only.
 
@@ -324,12 +324,12 @@ shipment with a carrier is an express one. Try the sentence the other way round:
         a owl:Class ;
         owl:intersectionOf (
             acmeo:Shipment
-            [ a owl:Restriction ; owl:onProperty acmeo:usesTransportMode ; owl:hasValue acmeid:road ]
+            [ a owl:Restriction ; owl:onProperty acmeo:usesTransportMode ; owl:hasValue acme:road-transport ]
         )
     ] .
     ```
 
-    - **In logic:** RoadShipment ≡ Shipment ⊓ ∃usesTransportMode.{road}
+    - **In logic:** RoadShipment ≡ Shipment ⊓ ∃usesTransportMode.{roadTransport}
     - **As sets:** the two have exactly the same members.
     - A rule gives a *necessary* condition; a full definition gives conditions that are *necessary and sufficient*. A class with one is
       often called a *defined class*, and one without a *primitive class*.
@@ -696,16 +696,16 @@ shipment. For a value, such as a tracking number, use a [key](#keys).
 
 One particular thing, such as the carrier Speedy Freight. If there can be several of it, such as euro pallets, it is a class.
 
-Three things that look alike when you talk about transport by road:
+Three things that look alike when you talk about who moves the goods:
 
 | What | Is | It says |
 | --- | --- | --- |
-| *Road transport* | A term | What people mean by the words |
-| *Transport mode* | A class | What every transport mode has in common |
-| *Road* | An individual | That there is this one transport mode |
+| *Carrier* | A term | What people mean by the word |
+| *Carrier* | A class | What every carrier has in common |
+| *Speedy Freight* | An individual | That there is this one carrier |
 
-**Use it** for things that the ontology itself has to name: the values that a list allows, or things that a rule refers to. A road shipment
-is defined with the individual *Road*. The shipments of every day are individuals too, but they belong in your data and not in the ontology.
+**Use it** for things that the ontology itself has to name, such as a company or a place that a rule refers to. The shipments of every day are
+individuals too, but they belong in your data and not in the ontology.
 
 **Is it only a word in a list?** Then the term can be the value itself: *Transport mode* can say that its values are the terms under
 *Transport mode*, and *Road transport* is one without an individual. See [Values of a class](../guides/engineers/ontology.md#values-of-a-class).
@@ -722,10 +722,10 @@ as* says that they are one, and *Different from* that they surely aren't.
 !!! abstract "Formal definition: `owl:NamedIndividual`"
 
     ```turtle
-    acmeid:road a owl:NamedIndividual , acmeo:TransportMode .
+    acmeid:speedy-freight a owl:NamedIndividual , acmeo:Carrier .
     ```
 
-    - **In logic:** TransportMode(road). A class stands for a set, and an individual for one element of the domain.
+    - **In logic:** Carrier(speedyFreight). A class stands for a set, and an individual for one element of the domain.
     - Without a name it is an *anonymous individual*, a blank node in RDF.
     - OWL makes no *unique name assumption*: two names can stand for one element. `owl:sameAs` says that they do, and `owl:differentFrom` that
       they don't.

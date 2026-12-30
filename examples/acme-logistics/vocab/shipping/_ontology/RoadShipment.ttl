@@ -1,5 +1,4 @@
 @prefix acme: <https://example.org/acme/def/> .
-@prefix acmeid: <https://example.org/acme/id/> .
 @prefix acmeo: <https://example.org/acme/def/ontology/> .
 @prefix adms: <http://www.w3.org/ns/adms#> .
 @prefix admsstatus: <http://purl.org/adms/status/> .
@@ -19,7 +18,7 @@ acmeo:RoadShipment
             acmeo:Shipment
             [
                 a owl:Restriction ;
-                owl:hasValue acmeid:road ;
+                owl:hasValue acme:road-transport ;
                 owl:onProperty acmeo:usesTransportMode
             ]
         )

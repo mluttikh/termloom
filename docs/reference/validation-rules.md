@@ -907,14 +907,14 @@ Now the editor offers *has driver* at road shipments, and offers parties to fill
 
 ```turtle
 acmeid:P-77 a acmeo:Parcel ;
-    acmeo:usesTransportMode acmeid:road .
+    acmeo:usesTransportMode acme:road-transport .
 ```
 
 **After**
 
 ```turtle
 acmeid:ACME-1001 a acmeo:Shipment ;
-    acmeo:usesTransportMode acmeid:road .
+    acmeo:usesTransportMode acme:road-transport .
 ```
 
 Transport modes belong to shipments. From the first, a program concludes that parcel P-77 is a shipment. Say it of the shipment that the parcel is in.
@@ -933,7 +933,7 @@ acmeo:TransportMode owl:equivalentClass [
     owl:onProperty skos:broaderTransitive ;
     owl:hasValue acme:transport-mode
 ] .
-acmeid:road a acmeo:TransportMode ;
+acmeid:by-road a acmeo:TransportMode ;
     dcterms:subject acme:road-transport .
 ```
 

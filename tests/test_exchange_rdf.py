@@ -64,6 +64,10 @@ def test_the_digest_says_in_rdf_what_the_vocabulary_says(views, digest, predicat
         # property: how many each side has is in `relationship`, which has no words in a standard.
         here = {(s, o) for s, o in here if o != OWL.NamedIndividual}
         there = {(s, o) for s, o in there if o not in (OWL.NamedIndividual, OWL.FunctionalProperty)}
+        # A term that is a value of a class because of its place under a term: the class says it, not the term's file.
+        values = {(URIRef(ACME + m), URIRef(ACME + "ontology/TransportMode")) for m in ("air-transport", "rail-transport", "road-transport", "sea-transport")}
+        assert values <= here and not values & there
+        there |= values
     assert here == there
     if predicate not in (SKOS.hiddenLabel, SKOS.scopeNote):
         assert here, "the example has none"
