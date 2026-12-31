@@ -1,5 +1,7 @@
 # Tidy hand-written files
 
+*For those who write Turtle by hand, at the command line.*
+
 If you write Turtle by hand, you may have files with several terms in them, or terms in files named
 after something else. That works (see [File structure](../../concepts/file-structure.md)).
 When you want termloom's standard structure, one file per term, `termloom check --only tidy --fix` makes it for you.

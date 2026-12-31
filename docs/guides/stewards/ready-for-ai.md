@@ -1,5 +1,7 @@
 # Ready for data and AI
 
+*For stewards, in the editor and on the website.*
+
 People who build reports and AI assistants that answer questions about your data both lean on the
 vocabulary: they pick the term whose name fits and trust its definition. They do well when every term has a
 definition, a name that spells its words out, other names that point to that one term only, a note that

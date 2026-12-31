@@ -1,5 +1,7 @@
 # See how terms are connected
 
+*For everybody, on the website and in the editor.*
+
 **Connections**, on every page, shows one term and what is around it. Click in it to walk through the vocabulary.
 For the whole vocabulary there is a list: *Terms*, *By subject*, on the website.
 

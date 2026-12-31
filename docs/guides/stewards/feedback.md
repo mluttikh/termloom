@@ -1,5 +1,7 @@
 # Handle feedback
 
+*For stewards, on GitHub.*
+
 Every term page on the website has two buttons, *Ask or comment* and *Suggest a change*; the second
 offers *Change the text fields*, *Describe it in words* and *Propose a narrower term*. Each opens a GitHub issue (or, with the
 [feedback bot](../admins/feedback-bot.md), a form on the page that files the issue for the visitor):

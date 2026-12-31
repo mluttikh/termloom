@@ -1,5 +1,7 @@
 # Find your way on the screen
 
+*For everybody who uses the editor.*
+
 The editor has fixed places:
 
 | Where | What |

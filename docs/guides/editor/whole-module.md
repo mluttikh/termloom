@@ -1,5 +1,7 @@
 # Work on a whole module
 
+*For stewards, in the editor.*
+
 A module is a part of the vocabulary with its own folder, aim and steward. Pick it at the top of the tree at
 the left: click its name, type a part of another name and press Enter.
 

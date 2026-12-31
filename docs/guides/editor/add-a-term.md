@@ -1,5 +1,7 @@
 # Add a term
 
+*For everybody who writes terms, in the editor.*
+
 Use this for a word that your vocabulary doesn't have yet. First look whether it is there under
 [another name](#is-it-there-already).
 

@@ -1,5 +1,7 @@
 # Run a review campaign
 
+*For stewards. The experts answer on the website.*
+
 A review campaign asks a group of experts to check a set of terms by a deadline: for example all
 draft terms of a module, before you approve them.
 

@@ -1,5 +1,7 @@
 # Give AI assistants the vocabulary
 
+*For everybody who works with an AI assistant.*
+
 An AI assistant that writes code, SQL or documentation for your organisation guesses what your words mean,
 unless it can look them up. `termloom ai serve` lets it: a small server that speaks the
 [Model Context Protocol](https://modelcontextprotocol.io) (MCP), which Claude Code, Claude Desktop, VS Code,

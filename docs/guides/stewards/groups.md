@@ -1,5 +1,7 @@
 # Groups of terms
 
+*For stewards, in the editor.*
+
 The hierarchy says what a term *is*: a Euro pallet is a kind of Pallet, a Pallet a kind of Shipping unit. A
 **group** says what terms are *for*: the load carriers a warehouse system offers, the steps an order goes
 through, the terms a customer tracking page shows. Its members can come from any level of the hierarchy and

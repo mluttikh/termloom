@@ -1,5 +1,7 @@
 # Use the terms in other tools: the term picker
 
+*For web developers.*
+
 A data-entry tool, an intranet form or a ticket system often asks for something the vocabulary already
 names: a shipping unit, a transport mode, a party. With the term picker, that field lets people choose a
 term of the vocabulary as they type, as the website's search does, and the form records the term's IRI.

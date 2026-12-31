@@ -1,5 +1,7 @@
 # Accept suggestions
 
+*For stewards, in the editor or on GitHub.*
+
 When a suggested change or a proposed new term is good, you don't retype it: you accept it, and termloom turns it
 into a pull request. You can do that in the editor, or on GitHub.
 

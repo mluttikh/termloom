@@ -1,5 +1,7 @@
 # Import a spreadsheet
 
+*For those who set up the vocabulary, at the command line.*
+
 Most vocabularies start as a spreadsheet. `termloom sheet import` turns one into term files.
 
 Is the project still empty? Then `termloom edit` can also take the list: choose *Bring a list*, and paste it or pick the file. It shows what

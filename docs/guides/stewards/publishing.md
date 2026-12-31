@@ -1,5 +1,7 @@
 # Publish and preview
 
+*For stewards. Publishing goes by itself, on GitHub.*
+
 ## The official website
 
 The website is rebuilt and published whenever something is merged into `main` (the **Publish

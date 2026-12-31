@@ -1,5 +1,7 @@
 # Work at the command line
 
+*For those who have the repository on their own computer.*
+
 A few commands take a term from looking it up to a pull request. They do what the editor does, so you can use both. The examples
 are from the [logistics demo](../../getting-started/demo.md).
 

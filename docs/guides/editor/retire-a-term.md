@@ -1,5 +1,7 @@
 # Rename, move, merge or retire a term
 
+*For stewards, in the editor.*
+
 Other people and systems may already use a term. So the editor changes everything that points to it in the
 same change, and never takes its page away once it was approved. The name and
 the module you change on the form. The rest is in **More actions**: at the bottom of the form, or beside *Edit*

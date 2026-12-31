@@ -1,5 +1,7 @@
 # Make a release
 
+*For those who look after the repository, at the command line and on GitHub.*
+
 The website always shows the latest version of the vocabulary. A **release** is a version that others
 can rely on, cite and download: it has a number, release notes, and files that don't change any more.
 

@@ -1,5 +1,7 @@
 # Sources
 
+*For everybody who writes terms or articles, in the editor.*
+
 A definition or an article is easier to trust when a reader can see where it comes from. A **source** is anything it can come from:
 a standard, a book or a web page, but also a procedure, a contract, a dashboard, a decision in a meeting, or what an
 experienced planner told you.

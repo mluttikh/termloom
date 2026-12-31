@@ -1,5 +1,7 @@
 # Test cards
 
+*For those who model the ontology, and for the domain experts who check it.*
+
 A test card is one plain sentence about what the ontology must say: *Every Pallet is a Shipping
 unit*, *No Pallet is a Container*, *Every Shipment has shipper exactly 1 Shipper*. Domain experts can
 write and read them; termloom checks them on every change, in `termloom check`, in pull requests,

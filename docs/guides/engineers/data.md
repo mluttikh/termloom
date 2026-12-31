@@ -1,5 +1,7 @@
 # Data that uses the vocabulary
 
+*For those who look after the vocabulary, together with a data team.*
+
 A data team can bind its database to the vocabulary: a table's rows are *Shipments*, a column is
 *gross weight*, the code `ROAD` means *Road transport*. [varda](https://github.com/mluttikh/varda)
 does this for a star schema, and checks the bindings against the vocabulary's

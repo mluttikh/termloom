@@ -1,5 +1,7 @@
 # Save, submit and undo
 
+*For everybody who changes terms, in the editor.*
+
 On the website, a change goes from your draft, through a review, to the published vocabulary. On
 [your own computer](#on-your-computer), you save in the files and propose them with one button.
 

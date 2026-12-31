@@ -1,5 +1,7 @@
 # Work in a spreadsheet
 
+*For stewards, and for experts who prefer Excel.*
+
 Some people would rather work through a list in Excel than open an editor. The spreadsheet round trip
 lets them do that: export a module's terms, have them change the file, and import it again. Only the
 cells that changed change the terms, and the import becomes one change that is reviewed like any

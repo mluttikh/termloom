@@ -1,5 +1,7 @@
 # Add codes, notes and sources
 
+*For everybody who writes terms, in the editor.*
+
 A name, a definition and a broader term are enough for most terms. This page is about what else you can say.
 An empty field is out of the way, but for *Sources*. Click its name beside **Add**, below the form, or *Another field…* and type a part of its name.
 

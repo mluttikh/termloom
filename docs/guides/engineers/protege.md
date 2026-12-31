@@ -1,5 +1,7 @@
 # Work in Protégé or another ontology tool
 
+*For ontology engineers, at the command line.*
+
 Tools like [Protégé](https://protege.stanford.edu/), TopBraid and VocBench edit one file, not a
 folder of term files. `convert to protege` makes that file, and `convert from` puts your changes back.
 

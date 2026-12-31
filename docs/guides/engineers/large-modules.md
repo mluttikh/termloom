@@ -1,5 +1,7 @@
 # Grow a large module
 
+*For those who look after a module of about a thousand terms or more.*
+
 termloom handles modules of thousands of terms. Two things change as a module grows.
 
 ## GitHub's folder limit

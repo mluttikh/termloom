@@ -1,3 +1,8 @@
+---
+search:
+  exclude: true
+---
+
 # Usability tests
 
 termloom is meant to be usable by people who have never seen it: a domain expert should be able to

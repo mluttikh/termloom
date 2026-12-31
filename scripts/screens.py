@@ -68,6 +68,7 @@ class Shot:
     callouts: list[tuple] = field(default_factory=list)
     clip: str | None = None  # only this element (with `margin` around it); otherwise the window
     margin: int = 40
+    height: int | None = None  # only the top of the window
     before: Callable | None = None  # what to do first, with the page
 
 
@@ -84,6 +85,9 @@ def _type_name(page):
 
 
 SHOTS = [
+    Shot("website", "site", "c/pallet.html", ".card-top",
+         "The page of the term Pallet on the website of a vocabulary: its definition and other names, its place among the other "
+         "terms, and who looks after it. For the first page of the docs and the README, so without numbers.", height=560),
     Shot("term-page", "site", "c/pallet.html", ".card-top",
          "A term's page on the website: the module's tree, a card with the name and definition, then its "
          "connections; on the right the facts about it, the parts of the page and the feedback panel.",
@@ -547,6 +551,8 @@ def take(ctx, servers: Servers, shot: Shot, out: Path = OUT) -> None:
         clip = {"x": max(0, box["x"] + scroll[0] - m), "y": max(0, box["y"] + scroll[1] - m),
                 "width": box["width"] + 2 * m, "height": box["height"] + 2 * m}
         page.screenshot(path=str(target), clip=clip, full_page=True)
+    elif shot.height:
+        page.screenshot(path=str(target), clip={"x": 0, "y": 0, "width": page.viewport_size["width"], "height": shot.height})
     else:
         page.screenshot(path=str(target))
     page.close()

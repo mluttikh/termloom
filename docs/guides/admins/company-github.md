@@ -1,5 +1,7 @@
 # Set up termloom on company GitHub
 
+*For GitHub administrators, and for those who set up the project with them.*
+
 termloom works on every kind of GitHub a company may use, as long as **GitHub Pages** is available:
 
 | | Host to use in `ontology.yaml` |

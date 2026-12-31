@@ -1,5 +1,7 @@
 # Create many terms from a pattern
 
+*For ontology engineers, who write the pattern, and for everybody who then uses it.*
+
 Many terms and classes follow the same shape: *a shipment by one transport mode*, *a container of one
 size*. A **pattern** describes that shape once. Then anyone can make many of them from a table, in the
 editor or from a spreadsheet, and every row is checked before anything is made.

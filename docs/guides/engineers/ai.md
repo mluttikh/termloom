@@ -1,5 +1,7 @@
 # AI suggestions
 
+*For stewards, once it is switched on: in the editor on your own computer, at the command line or on GitHub.*
+
 An AI model can draft the dull parts of vocabulary work: definitions for terms that have none,
 other names, translations, a place in the hierarchy, terms that may be duplicates, new terms found in
 a document, and competency questions. termloom treats these as suggestions, like those from

@@ -1,5 +1,7 @@
 <!-- This page is the feedback bot's README, which every new project also gets as feedback-bot/README.md. -->
 
+*For those who look after the repository. It needs a free Cloudflare account.*
+
 A project doesn't have the bot's files at first. Add them with:
 
 ```bash

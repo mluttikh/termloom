@@ -1,5 +1,7 @@
 # Run a reasoner
 
+*For ontology engineers, at the command line and on GitHub.*
+
 termloom has two reasoners. **Its own**, built in, runs with every check, with nothing to install. A
 **full OWL reasoner** (HermiT, through ROBOT, a Java tool) finds everything, with `termloom check --only reasoner`.
 

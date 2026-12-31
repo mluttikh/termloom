@@ -1,3 +1,8 @@
+---
+search:
+  exclude: true
+---
+
 # Decisions
 
 Why termloom is built the way it is: one short record per decision, for whoever wants to change it. A record says

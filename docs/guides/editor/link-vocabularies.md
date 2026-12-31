@@ -1,5 +1,7 @@
 # Link to other vocabularies
 
+*For everybody who writes terms, in the editor.*
+
 Does another vocabulary have the same thing? Then link to it, so that data described with either one can be
 joined. You find these links under *Links to other vocabularies* on a term's form: *Same as*
 (`skos:exactMatch`), *Close match*, *Broader match*, and so on. When in doubt, choose *Close match*:

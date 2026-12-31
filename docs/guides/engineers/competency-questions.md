@@ -1,5 +1,7 @@
 # Competency questions
 
+*For those who model the ontology, together with the people who ask the questions.*
+
 Competency questions are the questions an ontology must be able to answer, written in plain
 language by the people who will use it: *Which carrier handles this shipment?*, *Which shipments
 contain dangerous goods?* They are the ontology's requirements. termloom keeps them next to the

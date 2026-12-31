@@ -1,5 +1,7 @@
 # Upgrade a project
 
+*For those who look after the repository, at the command line.*
+
 termloom is in two places: on your own computer, and in the project's workflows on GitHub, which build the website and its
 editor and check every pull request. A new version on your computer changes nothing on GitHub. `termloom upgrade` brings the
 project along.

@@ -1,5 +1,7 @@
 # Build on a foundation
 
+*For ontology engineers, at the command line and in the editor.*
+
 A **foundation** is a general ontology under your own. It says which basic kinds of things there are, such as things, events,
 roles and information, and your classes get a place in it: a *Pallet* is a kind of *Material Artifact*, a *Loading* is a kind of
 *Planned Act*. Such an ontology is called a **top-level ontology** or upper ontology. A **mid-level ontology** adds classes that many fields

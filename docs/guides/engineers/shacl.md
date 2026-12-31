@@ -1,5 +1,7 @@
 # Write SHACL rules
 
+*For ontology engineers, in the project's files.*
+
 Besides termloom's built-in [rules](../../reference/validation-rules.md), every project checks its terms
 against the [SHACL](https://www.w3.org/TR/shacl/) rules in `shapes/`. `termloom init` puts six there:
 every term needs a name, a definition, a module and a status, and has one definition and one scope note per

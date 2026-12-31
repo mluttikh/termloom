@@ -1,5 +1,7 @@
 # Review proposals in the Review room
 
+*For stewards, in the editor on the website.*
+
 A proposal is a pull request: changes someone made in the [editor](editor.md), or an accepted
 [suggestion](suggestions.md). The **Review room** in the editor shows what a proposal changes, term by
 term, so you can accept or leave out each change without reading Turtle.

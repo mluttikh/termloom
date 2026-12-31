@@ -140,3 +140,5 @@ def test_every_guide_is_in_the_menu_and_the_overview():
         name = page.relative_to(ROOT / "docs/guides").as_posix()
         assert f'"guides/{name}"' in menu, f"{name} isn't in the menu of zensical.toml"
         assert name == "index.md" or f"({name}" in overview, f"{name} isn't in docs/guides/index.md"
+        assert name == "index.md" or re.search(
+            r"\n\n\*(For|This page is for) [^*]+\*\n\n", page.read_text(encoding="utf-8")[:600]), f"{name} doesn't say who it is for at its top"

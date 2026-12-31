@@ -1,5 +1,7 @@
 # The Workspace
 
+*For everybody who uses the editor.*
+
 The editor opens here. The Workspace says what needs you, and what the checks found. *Workspace* in the top
 bar brings you back.
 

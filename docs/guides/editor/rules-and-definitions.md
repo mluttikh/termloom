@@ -1,5 +1,7 @@
 # Write rules and full definitions
 
+*For those who model the ontology, in the editor.*
+
 A **rule** says what is true of every member of a class: *every shipment has exactly one shipper*. A
 **full definition** says what makes something a member: *a shipment by road is a road shipment, and nothing
 else is*. If you doubt which one you need, choose a rule. The building blocks explain

@@ -1,5 +1,7 @@
 # Write articles in Obsidian
 
+*For those who like to write in Obsidian and have the repository on their own computer.*
+
 [Obsidian](https://obsidian.md) is a free note-taking app that works on a folder of Markdown files, which it
 calls a vault. [Articles](articles.md) are such a folder: their front matter is what Obsidian calls
 properties, and their `[[links]]`, callouts, formulas and diagrams are written the way Obsidian writes them.

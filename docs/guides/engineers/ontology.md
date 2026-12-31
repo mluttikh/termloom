@@ -1,5 +1,7 @@
 # Build an ontology on top of the vocabulary
 
+*For ontology engineers, at the command line and in Turtle files.*
+
 An ontology describes the things that your terms stand for: which kinds of things exist, what they have, and how they
 relate. It has OWL classes and properties. termloom keeps it next to the terms, in the same repository, checks it in plain
 language and shows it on the website.

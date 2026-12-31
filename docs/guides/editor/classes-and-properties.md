@@ -1,5 +1,7 @@
 # Make classes and properties
 
+*For those who model the ontology, in the editor.*
+
 This is for a project with an [ontology](../engineers/ontology.md). Is it new to you? First do
 [part 5 of the tutorial](../../getting-started/tutorial/5-ontology.md), and read
 [which terms become a class](../../concepts/terms-and-classes.md#which-terms-become-a-class). Each word on the forms has a question mark, and is

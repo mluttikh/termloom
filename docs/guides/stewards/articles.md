@@ -1,5 +1,7 @@
 # Write articles
 
+*For everybody who knows more than fits in a definition, in the editor or in any text editor.*
+
 A definition says what a term means, in one or two sentences. Some things need more: how a pallet
 is built and why its size matters, how a shipment moves through the warehouse, the formula behind a
 measure, a diagram of a process. An **article** holds that: a Markdown page about one or more terms,

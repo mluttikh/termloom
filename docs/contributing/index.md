@@ -1,3 +1,8 @@
+---
+search:
+  exclude: true
+---
+
 # Contributing
 
 termloom is developed at <https://github.com/mluttikh/termloom>. Issues and pull requests are welcome.
@@ -25,6 +30,10 @@ The site is built with [Zensical](https://zensical.org/) from `docs/`, configure
 uv run --group docs zensical serve            # http://localhost:8000, reloads on changes
 uv run --group docs zensical build --strict   # as CI does: warnings fail the build
 ```
+
+A guide is about one task. Put it in `zensical.toml` and in `docs/guides/index.md`, in the group of that task and not of a role, and begin
+it with a line in italics that says who it is for and where they do it; `tests/test_docs.py` checks this. The changelog and the pages about
+contributing stay out of the search (`search: exclude` at their top).
 
 The pages in `docs/reference/` (except `index.md`) are **generated** from the code: the command
 parser's help texts, `SETTINGS` in `config.py`, `RULES` in `validate.py`, the workflow and issue form

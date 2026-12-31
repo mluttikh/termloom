@@ -1,5 +1,7 @@
 # Build on other ontologies
 
+*For ontology engineers, at the command line and in the editor.*
+
 Most ontologies reuse well-known ones instead of starting from nothing: a *Shipper* is a kind of
 `schema:Organization`, a *Delivery* is a `prov:Activity`. termloom can keep a copy of such an
 ontology or vocabulary in the project, read-only. The forms then offer its classes, the website shows

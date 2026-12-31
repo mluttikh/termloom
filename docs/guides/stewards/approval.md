@@ -1,5 +1,7 @@
 # Approve major changes
 
+*For stewards, on GitHub.*
+
 Not every change needs the same care. termloom sorts every pull request into one of two kinds, by
 what it changes:
 

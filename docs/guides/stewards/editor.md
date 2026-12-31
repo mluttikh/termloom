@@ -1,5 +1,7 @@
 # Use the editor
 
+*For everybody who changes terms, on the website or on your own computer.*
+
 The editor changes terms through forms: no Turtle, no Git. It runs on the website and on your own computer.
 This page takes you through one change, from start to finish. After it is a
 [list of all tasks](#what-do-you-want-to-do).

@@ -1,5 +1,7 @@
 # Find terms
 
+*For everybody who uses the editor.*
+
 There are three ways: the search box when you know a word, the tree when you know where it is, and *Find and
 filter* for a list, such as all drafts without a definition.
 

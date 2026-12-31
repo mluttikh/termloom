@@ -1,5 +1,7 @@
 # Rules for terms
 
+*For stewards, together with somebody who changes the project's files.*
+
 How many definitions may a term have in one language? Does every term need a scope note? May a term have
 two broader terms? A vocabulary answers these questions in its **rules for terms**. They are SHACL rules
 in `shapes/vocabulary.ttl`, the same file that already says every term needs a definition. termloom reads

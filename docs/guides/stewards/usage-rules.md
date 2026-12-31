@@ -1,5 +1,7 @@
 # Write usage rules
 
+*For stewards, in the editor.*
+
 A definition says what a term means. A **usage rule** says how your organisation uses it: which term to
 use for which purpose, what not to add up, when to ask what someone means. People read them on the term's
 page, under *How to use*; AI assistants get them through [`termloom ai serve`](../engineers/agents.md) and the

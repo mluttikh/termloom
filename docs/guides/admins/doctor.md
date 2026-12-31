@@ -1,5 +1,7 @@
 # Read the doctor report
 
+*For those who look after the repository, at the command line.*
+
 `termloom doctor` reads a repository's GitHub settings and explains, in plain words, what works,
 what doesn't, and whom to ask. It changes nothing.
 

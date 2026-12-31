@@ -1,3 +1,8 @@
+---
+search:
+  exclude: true
+---
+
 # Changelog
 
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
@@ -14,6 +19,9 @@ when they do.
 
 - **A home page for who comes to look up a word.** It opens with a large search field, and then the subjects: each module with its description and four of its terms.
   Those are the terms that other definitions name most. Then come the three newest articles and the three terms that changed last. The downloads, the version and the licence are at the end.
+
+- **Documentation with an easier way in.** The first page shows what termloom is, how to install it and what it looks like. *Is termloom for you?* says when another tool is the
+  better choice. The guides are sorted by what you want to do instead of by role; their addresses are the same, and each says who it is for. The search skips this changelog.
 
 ### Removed
 
