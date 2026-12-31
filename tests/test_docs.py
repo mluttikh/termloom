@@ -142,3 +142,27 @@ def test_every_guide_is_in_the_menu_and_the_overview():
         assert name == "index.md" or f"({name}" in overview, f"{name} isn't in docs/guides/index.md"
         assert name == "index.md" or re.search(
             r"\n\n\*(For|This page is for) [^*]+\*\n\n", page.read_text(encoding="utf-8")[:600]), f"{name} doesn't say who it is for at its top"
+
+
+def test_what_moved_leads_to_the_new_place():
+    import tomllib
+    from posixpath import normpath
+
+    def heads(page):
+        text = re.sub(r"^```[\s\S]*?^```", "", (ROOT / "docs" / page).read_text(encoding="utf-8"), flags=re.MULTILINE)
+        found = re.findall(r"^#{2,4} (.+?)(?: \{ #([\w-]+) \})?$", text, re.MULTILINE)
+        return {own or re.sub(r"\s+", "-", re.sub(r"[^\w\s-]", "", name.strip().lower())) for name, own in found}
+
+    moved = tomllib.loads((ROOT / "zensical.toml").read_text(encoding="utf-8"))["project"]["plugins"]["redirects"]["redirect_maps"]
+    for old, new in moved.items():
+        page, _, head = old.partition("#")
+        to, _, there = new.partition("#")
+        assert not there or there in heads(to), f"{new}: no such heading"
+        if (ROOT / "docs" / page).exists():
+            assert head and head not in heads(page), f"{old} is still there, so it can't lead away"
+    # Our own links go to the new place at once.
+    for file in (ROOT / "docs").rglob("*.md"):
+        for link in re.findall(r"\]\(([^)\s:]+\.md(?:#[\w-]+)?)\)", file.read_text(encoding="utf-8")):
+            page, _, head = link.partition("#")
+            full = normpath((file.relative_to(ROOT / "docs").parent / page).as_posix()) + (f"#{head}" if head else "")
+            assert full not in moved, f"{file.name} links to {full}, which is now {moved.get(full)}"

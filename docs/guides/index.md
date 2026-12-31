@@ -21,20 +21,24 @@ One word at a time in the editor, or a whole list from a spreadsheet.
 - [Add codes, notes and sources](editor/describe-a-term.md)
 - [Rename, move, merge or retire a term](editor/retire-a-term.md)
 - [Work on a whole module](editor/whole-module.md): many terms at once, and a new module
-- [Import a spreadsheet](engineers/spreadsheet.md): start from a list you have
-- [Work in a spreadsheet](stewards/spreadsheets.md): export a module, change it in Excel, import the changes
+- [Work in a spreadsheet](stewards/spreadsheets.md): start from a list you have, or change a module in Excel
 - [Work at the command line](engineers/command-line.md): find, show, change and propose terms
 - [Groups of terms](stewards/groups.md): a choice or a purpose, such as the load carriers in a dropdown
 - [Write usage rules](stewards/usage-rules.md): how your organisation uses a term, for people and AI assistants
+- [Guidance for a module, and experts](stewards/module-guidance.md): what holds for all its terms, and whom to ask
 - [AI suggestions](engineers/ai.md): drafts of definitions, names and translations, to review
 
 ## Articles and sources
 
 What doesn't fit in a definition, and where definitions come from.
 
-- [Write articles](stewards/articles.md): Markdown pages that explain terms at more length, with pictures, formulas and diagrams
+- [Write articles](stewards/articles.md): Markdown pages that explain terms at more length
+- [Pictures, formulas and live parts](stewards/articles-pictures.md): also diagrams, and definitions that stay the same as in the vocabulary
+- [Keep articles right](stewards/articles-keep-right.md): what to read again when a term changed, and corrections from readers
 - [Write articles in Obsidian](stewards/obsidian.md): the articles folder as a vault, with a card per term
-- [Sources](stewards/sources.md): what definitions and articles rest on, from a standard to what a colleague knows
+- [Add a source](stewards/sources.md): what a definition or an article rests on, from a standard to what a colleague knows
+- [Keep sources up to date](stewards/sources-up-to-date.md): a new edition, or a web page that is gone
+- [Import and export sources](stewards/sources-import.md): from Zotero, a `.bib` file or your own terms, and back
 
 ## Decide together
 
@@ -85,7 +89,7 @@ To what others have, and to the places where the words are used.
 
 The website, versions, and GitHub.
 
-- [Publish and preview](stewards/publishing.md): what the website has, and what happens after a change
+- [Publish and preview](stewards/publishing.md): what happens after a change, and what you can set
 - [Make a release](engineers/releases.md): a version with a number that others can rely on
 - [Set up termloom on company GitHub](admins/company-github.md)
 - [Read the doctor report](admins/doctor.md): which settings are right, and who can change the others
@@ -109,7 +113,7 @@ You may have more than one of these.
   [use the editor](stewards/editor.md), [handle feedback](stewards/feedback.md), [accept suggestions](stewards/suggestions.md),
   [run a review campaign](stewards/reviews.md), [approve major changes](stewards/approval.md).
 - **Ontology engineer.** You set up the vocabulary and model it:
-  [import a spreadsheet](engineers/spreadsheet.md), [work at the command line](engineers/command-line.md),
+  [start from a list](stewards/spreadsheets.md), [work at the command line](engineers/command-line.md),
   [make classes and properties](editor/classes-and-properties.md), [write SHACL rules](engineers/shacl.md), [make a release](engineers/releases.md).
 - **GitHub administrator.** You decide what may run in your organisation:
   [set up termloom on company GitHub](admins/company-github.md), [read the doctor report](admins/doctor.md),

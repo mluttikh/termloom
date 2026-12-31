@@ -26,7 +26,7 @@ Write one or two sentences that say what the module covers, and what it leaves o
 questions that it must answer, in the words of the people who ask them: *Which carrier handles a shipment?* They show which words and
 classes you need, and later whether you are done.
 
-*How:* the new-module dialog asks for both. Later, use the module's guidance ([Covers](../guides/stewards/usage-rules.md#module-guidance))
+*How:* the new-module dialog asks for both. Later, use the module's guidance ([Covers](../guides/stewards/module-guidance.md#module-guidance))
 and [its questions](../guides/engineers/competency-questions.md).
 
 ### 2. Words
@@ -35,7 +35,7 @@ Collect the words that people use, and give each a definition of a sentence or t
 it apart from others of that kind. Add the other names that people use for the same thing. Two teams that use one word for two things
 need two terms.
 
-*How:* [add a term](../guides/editor/add-a-term.md), or [import a spreadsheet](../guides/engineers/spreadsheet.md).
+*How:* [add a term](../guides/editor/add-a-term.md), or [import a spreadsheet](../guides/stewards/spreadsheets.md).
 
 **You may stop here** if people only need to look words up.
 
@@ -81,8 +81,8 @@ every change, so it stays that way.
 
 | Step | Guides |
 | --- | --- |
-| **1. Purpose** | [Add a module](../guides/editor/whole-module.md#add-a-module) · [say what it covers](../guides/stewards/usage-rules.md#module-guidance) · [write its questions](../guides/engineers/competency-questions.md) |
-| **2. Words** | [Import a spreadsheet](../guides/engineers/spreadsheet.md) · [add a term](../guides/editor/add-a-term.md) · [translations and drafts by AI](../guides/engineers/ai.md) |
+| **1. Purpose** | [Add a module](../guides/editor/whole-module.md#add-a-module) · [say what it covers](../guides/stewards/module-guidance.md#module-guidance) · [write its questions](../guides/engineers/competency-questions.md) |
+| **2. Words** | [Import a spreadsheet](../guides/stewards/spreadsheets.md) · [add a term](../guides/editor/add-a-term.md) · [translations and drafts by AI](../guides/engineers/ai.md) |
 | **3. Order** | [Change many terms at once](../guides/editor/whole-module.md#many-terms-at-once) · [see how terms are connected](../guides/editor/connections.md) · [link to other vocabularies](../guides/editor/link-vocabularies.md) |
 | **4. Classes and rules** | [Make classes and properties](../guides/editor/classes-and-properties.md) · [write rules](../guides/editor/rules-and-definitions.md) · [build an ontology with commands](../guides/engineers/ontology.md) · [build on other ontologies](../guides/engineers/external.md) |
 | **5. Try it** | [Make the questions checkable](../guides/engineers/competency-questions.md#make-them-checkable) · [test cards](../guides/engineers/test-cards.md) · [run a reasoner](../guides/engineers/reasoner.md) · [link it to data](../guides/engineers/data.md) |

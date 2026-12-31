@@ -31,7 +31,7 @@ Leave out `--module` to merge every module. Commit the result and open a pull re
 - What the file says about names of others, such as `prov:Agent`, has no file here to go to. `convert from` lists
   those names and what was said. Say it about your own classes instead: *Carrier* is a kind of `prov:Agent`.
 - When the project has a [foundation](foundation.md#what-others-get), the merged file has the names of its classes that you use, and `convert from` leaves those out again.
-- In the merged file, a [source](../stewards/sources.md#for-other-tools) has its own address, and `dc:source` has it in words. `convert from` turns both back
+- In the merged file, a [source](../../reference/sources.md#for-other-tools) has its own address, and `dc:source` has it in words. `convert from` turns both back
   into the name of the source here. Take both away to remove a source from a term. To name another place in it, change the end of the words:
   *…, clause 3.1* becomes *…, clause 4*.
 - The merged file also says what those sources are. Change a source itself in the editor or in its own file: `convert from` leaves out what the file says

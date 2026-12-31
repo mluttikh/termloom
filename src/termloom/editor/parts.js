@@ -88,7 +88,7 @@ export const HELP = {
   Workspace: "guides/editor/workspace/",
   Sources: "guides/stewards/sources/#in-the-editor",
   "Using a source": "guides/stewards/sources/#where-in-the-source",
-  Replaced: "guides/stewards/sources/#a-newer-one",
+  Replaced: "guides/stewards/sources-up-to-date/#a-newer-one",
   "A suggestion": "guides/stewards/suggestions/",
   "Rules for terms": "guides/stewards/rules-for-terms/",
   "On your computer": "guides/editor/save-and-submit/#on-your-computer", // the top bar's "How to publish"

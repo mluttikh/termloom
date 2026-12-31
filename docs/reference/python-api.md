@@ -49,7 +49,7 @@ Each source of the vocabulary once, as the website shows it: of an internal sour
 | `key`, `iri`, `page` | Its name, its web address in the vocabulary and its page; empty for one without a file of its own |
 | `title`, `line`, `kind` | Its name, the same with who made it and when, on one line, and what kind of thing it is |
 | `url` | Where it can be read |
-| `data`, `text` | The [fields](../guides/stewards/sources.md#fields) and the text of its file |
+| `data`, `text` | The [fields](sources.md#fields) and the text of its file |
 | `entities` | The terms and classes that name it: `iri`, `name`, `places` in the source, and whether they have its words (`quoted`) |
 | `articles` | The articles that name it: `id`, `title`, `places` |
 | `modules` | The modules that name it |

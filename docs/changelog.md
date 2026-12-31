@@ -25,6 +25,11 @@ when they do.
 
 - **Documentation of the version you have.** From 0.26.0 on, the documentation website is about the last release. What is new on `main` is below
   [`/next/`](https://mluttikh.github.io/termloom/next/), and says so.
+- **Shorter guides.** The long guides about sources, articles, usage rules and publishing are now several pages, each for one task. New are
+  [Keep sources up to date](guides/stewards/sources-up-to-date.md), [Import and export sources](guides/stewards/sources-import.md),
+  [Pictures, formulas and live parts](guides/stewards/articles-pictures.md), [Keep articles right](guides/stewards/articles-keep-right.md) and
+  [Guidance for a module, and experts](guides/stewards/module-guidance.md). The two guides about spreadsheets are [one](guides/stewards/spreadsheets.md). What you only look up is in
+  the reference: [What is on the website](reference/website.md) and [Sources](reference/sources.md). Old links go on to the right place.
 
 ### Removed
 
@@ -317,7 +322,7 @@ Upgrading from 0.21: get the new termloom and run `termloom upgrade` in the proj
 - **In these files, a source goes by its own address**, and no longer by our page about it: its DOI, its web address, or `urn:isbn:…` for a book. A
   source without one keeps a name in your vocabulary. `dc:source` has the source in words, with the place in it. Do you have a program that reads
   `dcterms:source` from a download? Then it now finds the original. A source that is only words is in `dc:source` too, and no longer in `dcterms:source`.
-  [How it looks](guides/stewards/sources.md#for-other-tools). Your own files in `vocab/` don't change, and `split` turns everything back.
+  [How it looks](reference/sources.md#for-other-tools). Your own files in `vocab/` don't change, and `split` turns everything back.
 - **The description of a source in these files has every field**: also the authors, the editors, the version, the ISBN, the journal and the pages, the saved copy, the quote, whom
   to ask and the text below the fields. Before, only the title, the publisher, the number, the date and the address were there. The title has a
   language now.
@@ -376,21 +381,21 @@ Sources:
   source shows its title and whom to ask, without its address, and `validate` warns when a source tells others too much.
   [More](guides/stewards/sources.md)
 - **What rests on a source.** The website has a page *Sources*, under *Explore*, and a page for each source with a file: which terms, articles and
-  modules name it. It also lists the sources without a file. [More](guides/stewards/publishing.md#what-rests-on-a-source)
+  modules name it. It also lists the sources without a file. [More](reference/website.md#what-rests-on-a-source)
 - **Sources in the editor.** A list of all sources, and a form that shows the fields that fit the kind. On a term, type a part of a title to choose a
   source, or make a new one on the spot. In an article, use *Source* in the toolbar, or type `[@` and a part of the title.
   [More](guides/stewards/sources.md#in-the-editor)
 - **`termloom sources`** makes the files for the web addresses and titles that your terms and articles already repeat, and changes them to use
-  these. It first shows what it would do. [More](guides/stewards/sources.md#collect)
+  these. It first shows what it would do. [More](guides/stewards/sources-import.md#collect)
 - **`termloom sources --from`** makes the files from a list that you have already, in CSL JSON or BibTeX, such as an export from Zotero. The other way
-  works too: the website offers the sources in both formats. [More](guides/stewards/sources.md#from)
+  works too: the website offers the sources in both formats. [More](guides/stewards/sources-import.md#from)
 - **Look a source up.** Paste a DOI, an ISBN or a web address in the form of a source, and *Look it up* fills in the title, authors and date for you to
   check. It asks doi.org, openlibrary.org or the page itself, only when you click, and only when `lookups.sources` is on.
   [More](guides/stewards/sources.md#look-it-up)
 - **`termloom sources --check`** visits the addresses of your sources, also only when `lookups.sources` is on. It says which are gone or have moved, with
-  where to look for a saved copy, and which page has another title. [More](guides/stewards/sources.md#check)
+  where to look for a saved copy, and which page has another title. [More](guides/stewards/sources-up-to-date.md#check)
 - **A source that was replaced.** Say which one came in its place, such as a new edition of a standard. Everything that rests on the old one then
-  comes to the Inbox: does it still hold? [More](guides/stewards/sources.md#a-newer-one)
+  comes to the Inbox: does it still hold? [More](guides/stewards/sources-up-to-date.md#a-newer-one)
 - **Quotes.** Keep the words that matter in *Quote*: the link opens the page there. And a term can say that its definition has the words of a source
   (`cmns-av:directSource`, column `quoted_from` in a spreadsheet). [More](guides/editor/describe-a-term.md#sources)
 
@@ -398,10 +403,10 @@ Changes from readers and experts:
 
 - **Improve this article.** A button at the top of every article. A reader clicks a paragraph, changes its text with a preview below it, and
   sends it; with the feedback bot nobody needs an account. *Ask a question* stands beside it. Feedback on an article now goes to the steward of
-  its module. A feedback bot that already runs needs no change. [More](guides/stewards/articles.md#changes-from-readers)
+  its module. A feedback bot that already runs needs no change. [More](guides/stewards/articles-keep-right.md#changes-from-readers)
 - **Does this article still hold?** When a term changed that an article explains, the website asks it on a page for experts, one card per
   article: what changed, and the passages that use the term. *Yes* arrives in the Inbox, and accepting it puts the expert's name in the
-  article. It works on a phone, without the editor. [More](guides/stewards/articles.md#ask-somebody-who-knows-the-subject)
+  article. It works on a phone, without the editor. [More](guides/stewards/articles-keep-right.md#ask-somebody-who-knows-the-subject)
 - **Accept, change or decline a suggestion in the editor.** A suggestion in the Inbox opens a page with the text as it is and as suggested
   beside each other, and why. *Accept* makes the pull request, *Change it first* lets you correct the words, and *Decline* sends your reason
   and closes it. It works for terms, new terms and articles. The label `accepted` on GitHub works for articles too.
@@ -412,11 +417,11 @@ Articles:
 
 - **Live parts in an article.** Show a term's definition, a list of its narrower terms or of a group's members, the columns of a table, or
   the Connections picture. The article always shows them as they are now, so there is no copy to keep up to date. Use *From the
-  vocabulary* in the toolbar. [More](guides/stewards/articles.md#live-parts)
+  vocabulary* in the toolbar. [More](guides/stewards/articles-pictures.md#live-parts)
 - **Who checked an article.** An article's page says who checked it and when, and whether its text changed since. The editor has a button
-  *I checked this*; it replaces *Still correct*, and saves your name in the new field `checked_by`. [More](guides/stewards/articles.md#who-checked-it)
+  *I checked this*; it replaces *Still correct*, and saves your name in the new field `checked_by`. [More](guides/stewards/articles-keep-right.md#who-checked-it)
 - **What changed, beside the article.** An article that *may be out of date* shows the old and the new text of the term, in the editor
-  and on its page. [More](guides/stewards/articles.md#may-be-out-of-date)
+  and on its page. [More](guides/stewards/articles-keep-right.md#may-be-out-of-date)
 - **Which articles to check.** While you change the meaning of a term, its form names the articles that explain it. The comment on a pull request
   also names the articles that only link to it.
 - **Old names in links, diagrams and queries.** `validate` says when an article uses a name that a term, table or column no longer has. In the
@@ -468,7 +473,7 @@ have a text in quotes after its address? You saw that text when you pointed at t
 
 - **Captions.** A text in quotes after a picture's address stands below the picture, and may have links:
   `![Pallets at a dock](dock.jpg "Photo: Ann Smit, CC BY 4.0")`. The editor asks for it when you add a picture. `validate` gives a
-  hint for a photo of which the article doesn't say who made it. [More](guides/stewards/articles.md#pictures-formulas-diagrams)
+  hint for a photo of which the article doesn't say who made it. [More](guides/stewards/articles-pictures.md#pictures-formulas-diagrams)
 - **Links to the data.** `[[data:shipment]]` in an article links a table of the data that uses the vocabulary, and
   `[[data:shipment.weight]]` a column. The editor's list after `[[` has them too, and `validate` says when a table isn't there.
 - **Read first.** An article about a whole module stands at the top of the module's page, and first in the lists.
@@ -1923,7 +1928,7 @@ the checks that count.
   changes it asks them to have a look (their approval isn't required). The editor, the spreadsheets
   (an `experts` column) and *Suggest changes* on the website can set them. New checks: `many-experts`
   and `expert-not-a-link`; readiness for data and AI has an `expert` check that counts only when
-  `readiness.ai.checks` names it. See [Write usage rules](guides/stewards/usage-rules.md#experts).
+  `readiness.ai.checks` names it. See [Write usage rules](guides/stewards/module-guidance.md#experts).
 - **AI drafts of usage rules.** `termloom suggest usage [term] [--module m]` asks the AI service for usage
   rules that set a term apart from a look-alike that termloom picks (the same or a similar name, a note
   that names it, a sibling with a similar definition). A draft that names none of them, is over 300
@@ -1956,7 +1961,7 @@ the checks that count.
   returns what each module covers and `get_term` its module's guidance. A term's usage rule comes before
   its module's guidance. The editor's module page has a field for it. Changing it is a major change. New
   checks: `long-guidance`, `guidance-twice` and `guidance-heading`. See
-  [Write usage rules](guides/stewards/usage-rules.md#module-guidance).
+  [Write usage rules](guides/stewards/module-guidance.md#module-guidance).
 - **Not to be confused with.** When a scope note or usage rule names another term after *not*,
   *rather than*, *unlike* and the like, or in *For …, see …*, both terms' pages say they are not to be
   confused, under the definition; other names in those texts are links, and the term they name lists

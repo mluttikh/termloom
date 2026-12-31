@@ -79,7 +79,7 @@ def test_a_source_of_every_kind_can_be_written_and_read(tmp_path):
 
 
 def test_the_guide_names_every_kind_and_field():
-    page = (ROOT / "docs/guides/stewards/sources.md").read_text(encoding="utf-8")
+    page = (ROOT / "docs/reference/sources.md").read_text(encoding="utf-8")
     said = (ROOT / "src/termloom/editor/sourcefiles.js").read_text(encoding="utf-8")
     fields = re.findall(r'"(\w+)"', said.split("export const SOURCE_FIELDS = ", 1)[1].split("]", 1)[0])
     kinds = re.findall(r'^  (\w+): kind\("', said, re.MULTILINE)

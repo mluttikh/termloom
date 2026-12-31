@@ -1,7 +1,7 @@
 # Reference
 
-Exact descriptions, for looking things up. Except for this one and the Python API, these pages are
-generated from termloom's code and templates, so they match the version they were published with. The examples of the Python
+Exact descriptions, for looking things up. Most of these pages are
+generated from termloom's code and templates, so they match the version they were published with. Written by hand are this one, *What is on the website*, *Sources* and the Python API. The examples of the Python
 API run as tests.
 
 | Page | What's in it |
@@ -12,6 +12,8 @@ API run as tests.
 | [Workflows](workflows.md) | The GitHub workflows of a project: when they run and what they may do. |
 | [Company variables](variables.md) | Repository and organisation variables the workflows read. |
 | [Labels and issue forms](labels-and-forms.md) | The feedback labels and the fields of each form. |
+| [What is on the website](website.md) | Each page of the website, and the files for programs next to them. |
+| [Sources](sources.md) | Every kind and field of a source, and how it is written in RDF. |
 | [Ontology digest](ontology-digest.md) | The file tools that bind data to the ontology read: every field. |
 | [Binding manifest](binding-manifest.md) | The file a data source publishes to say what its tables and columns mean: every field. |
 | [Python API](python-api.md) | Load, check, change, build and export a project from a Python script, and add an export format. |

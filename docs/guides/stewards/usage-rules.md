@@ -63,78 +63,6 @@ Two checks keep this honest:
 When a term is renamed, the notes that name it by its old name no longer set it apart. The pull
 request's comment says so, under *What this change does*, so the notes can be updated.
 
-## Module guidance
-
-Some things hold for every term of a module: what the module covers and where to look instead, units and
-time zones, which words need a question back, the mistakes people keep making. Write those once, as the
-module's guidance, rather than in every term:
-
-```markdown
-## Covers
-Shipments from our facilities to customers, returns from customers, and the parties and carriers
-involved. Warehouse work (receiving, storing, picking, packing, dispatch) is in Warehousing.
-
-## Defaults
-- Weights are gross weights in kilograms.
-- Delivery dates are the consignee's local date.
-
-## Ask first
-- If someone asks about 'volume' without a unit, ask whether they mean shipments, parcels or kilograms.
-
-## Common mistakes
-- Counting parcels as shipments: one shipment can travel as several parcels.
-```
-
-Every heading is optional; keep to these four where they fit, since tools find the sections by heading
-(`list_modules` returns *Covers*). Aim for about 1,500 characters: the guidance goes at the head of every
-context pack of the module, before its terms. What is about one term belongs in that term's usage rules,
-which come first where the two differ.
-
-The module page on the website shows the guidance; `llms-full.txt` gives it before the terms, and
-`termloom ai serve` returns it with the context packs and with each of the module's terms. In the editor,
-the module's page has a *Guidance for this module* field (*Start with the headings* fills in the four).
-Changing it is a major change, like a usage rule.
-
-In the files it is one `cmns-av:usageNote` per language on the module's scheme, in
-`vocab/<module>/_scheme.ttl`:
-
-```turtle
-acme:shipping
-    a skos:ConceptScheme ;
-    skos:prefLabel "Shipping"@en ;
-    cmns-av:usageNote """## Covers
-Shipments from our facilities to customers, ...
-
-## Common mistakes
-- Counting parcels as shipments: one shipment can travel as several parcels."""@en .
-```
-
-## Experts
-
-An expert is someone to ask about a term, besides the module's steward: the person in operations who
-knows what a *Delivery* is in practice. Name at most three per term, as GitHub users or teams:
-
-- The term's page says *Ask about this term: @ana-ops (expert) · @mluttikh (steward of Shipping)*, and
-  `termloom ai serve` returns `experts` and `stewards` with the term, so an assistant can say whom to ask.
-- Feedback on the term mentions the experts in its first reply; the steward is still assigned.
-- A pull request that changes the term asks its experts to have a look. Their approval isn't required:
-  the steward still approves a major change.
-- Experts belong to one term: narrower terms don't take them over.
-
-In the editor they are under *Status*: type `@ana-ops` and press Enter for each; a name the editor
-can't use (not a GitHub user or team, an e-mail address or a web page) stays in the box with a note.
-In spreadsheets they are the `experts` column, as `@ana-ops; @acme/fleet`; on the website, *Change the text fields* (under *Suggest a change*) has an *Experts* field. In the files:
-
-```turtle
-acme:delivery
-    dcat:contactPoint <https://github.com/ana-ops> .
-```
-
-A team is `<https://github.com/orgs/acme/teams/fleet>`, shown as `@acme/fleet`; someone without a GitHub
-account can be `<mailto:ana@example.org>`, though then they are only shown, not mentioned. Adding or
-removing an expert is a minor change. To ask for an expert on every term, add `expert` to
-`readiness.ai.checks` (see [Ready for data and AI](ready-for-ai.md)).
-
 ## Where to write them
 
 - **In the editor**: under *How to use* in the term's form. *Start from a pattern* fills in one of the
@@ -175,42 +103,8 @@ carries usage rules, scope notes and examples for tools that bind data to the vo
 
 ## The checks
 
-| Check | Level | When |
-|---|---|---|
-| `instruction-in-text` | error | A text reads like an instruction to an AI assistant |
-| `long-usage-rule` | warning | A rule is longer than 300 characters |
-| `many-usage-rules` | warning | More than 5 rules in one language |
-| `long-ai-text` | warning | Scope note and rules together over 2,000 characters in one language |
-| `long-example` | warning | An example over 300 characters, or more than 5 examples |
-| `one-sided-contrast` | warning | A term's text sets it apart from another, but not the other way round |
-| `shared-synonym` | warning | Two terms share another name, and neither's text says when to use which |
-| `long-guidance` | warning | A module's guidance is longer than 2,000 characters |
-| `guidance-twice` | warning | A module has more than one text of guidance in one language |
-| `guidance-heading` | info | A module's guidance has a heading other than the four |
-| `many-experts` | warning | More than 3 experts on one term |
-| `expert-not-a-link` | warning | An expert written as text rather than a link |
-| `expert-is-steward` | info | The module's steward named as an expert: the steward is asked anyway |
+`termloom check` looks at the length of rules, at how a text is written (a pattern that isn't filled in, words in capitals, a rule without a reason) and at rules that
+contradict each other. The editor says it as you type. All of them, with an example and how to fix them, are in
+[Texts, and what AI assistants read](../../reference/validation-rules.md#texts-and-what-ai-assistants-read).
 
-How a text is written is checked too, in definitions, scope notes, usage rules, examples and guidance
-alike, and the editor says it as you type:
-
-| Check | Level | When |
-|---|---|---|
-| `placeholder` | error | A pattern isn't filled in: `…`, `[this term]`, `{x}`, TODO |
-| `guidance-too-big` | error | A module's guidance leaves no room for its terms in a context pack (`site.pack_size`) |
-| `addressed-to-ai` | warning | A text is written to an AI assistant ("the AI must…", "You are a…") rather than about the business |
-| `shouting` | warning | Words stressed in capitals (NEVER, IMPORTANT) or "!!"; codes and abbreviations in names don't count |
-| `vague-modality` | warning | A rule hedges: *should*, *ideally*, *preferably*, *where possible* |
-| `link-in-text` | warning | A web address in a scope note or rule: put it under the term's links |
-| `use-in-definition` | warning | A definition says how to use the term, or what not to confuse it with |
-| `duplicate-usage-rule` | warning | Two terms have the same rule, or guidance repeats a term's rule |
-| `conflicting-usage-rules` | warning | "Use A, not B, for P" on A and "Use B, not A, for P" on B, for overlapping purposes |
-| `names-retired-term` | warning | A scope note or rule names a deprecated term |
-| `many-contrasts` | warning | A term is set apart from more than 3 others |
-| `unknown-data-name` | warning | A table or column name (`shipped_at`, `mart.fct_shipment`) the pinned data sources don't have |
-| `missing-reason` | info | A rule gives no reason (*because*, *so that*); rules that say what to ask don't need one |
-| `wrong-field` | info | A rule says what the term covers, or a scope note tells what to do |
-| `restates-definition` | info | A rule mostly says what the definition says |
-| `names-synonym` | info | A scope note or rule names a term by another name of it |
-
-See [Validation rules](../../reference/validation-rules.md).
+What holds for every term of a module, such as units, goes in the [guidance for the module](module-guidance.md).

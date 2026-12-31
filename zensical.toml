@@ -1,7 +1,7 @@
 # termloom's documentation site: https://mluttikh.github.io/termloom/
 # Build:   uv run --group docs zensical build --strict
 # Preview: uv run --group docs zensical serve
-# The pages in docs/reference/ are generated: run `python scripts/docs.py` after changing the code.
+# Most pages in docs/reference/ are generated (they say so at their top): run `python scripts/docs.py` after changing the code.
 
 [project]
 site_name = "termloom"
@@ -44,17 +44,21 @@ nav = [
       "guides/editor/describe-a-term.md",
       "guides/editor/retire-a-term.md",
       "guides/editor/whole-module.md",
-      "guides/engineers/spreadsheet.md",
       "guides/stewards/spreadsheets.md",
       "guides/engineers/command-line.md",
       "guides/stewards/groups.md",
       "guides/stewards/usage-rules.md",
+      "guides/stewards/module-guidance.md",
       "guides/engineers/ai.md",
     ] },
     { "Articles and sources" = [
       "guides/stewards/articles.md",
+      "guides/stewards/articles-pictures.md",
+      "guides/stewards/articles-keep-right.md",
       "guides/stewards/obsidian.md",
       "guides/stewards/sources.md",
+      "guides/stewards/sources-up-to-date.md",
+      "guides/stewards/sources-import.md",
     ] },
     { "Decide together" = [
       "guides/stewards/feedback.md",
@@ -124,6 +128,8 @@ nav = [
     "reference/workflows.md",
     "reference/variables.md",
     "reference/labels-and-forms.md",
+    "reference/website.md",
+    "reference/sources.md",
     "reference/ontology-digest.md",
     "reference/binding-manifest.md",
     "reference/python-api.md",
@@ -200,3 +206,38 @@ markdown_description = "termloom keeps a SKOS vocabulary in a Git repository, on
 "Guides" = ["guides/*.md", "guides/*/*.md"]
 "Concepts" = ["concepts/*.md"]
 "Reference" = ["reference/*.md"]
+
+# Pages and headings that moved: old links, such as those in the editor of an older termloom, go on to the new place.
+# tests/test_docs.py checks that each leads to a heading, and that the old one is really gone.
+[project.plugins.redirects.redirect_maps]
+"guides/engineers/spreadsheet.md" = "guides/stewards/spreadsheets.md"
+"guides/engineers/spreadsheet.md#prepare-the-file" = "guides/stewards/spreadsheets.md#the-columns"
+"guides/engineers/spreadsheet.md#import" = "guides/stewards/spreadsheets.md#start-from-a-list-you-have"
+"guides/engineers/spreadsheet.md#after-the-import" = "guides/stewards/spreadsheets.md#start-from-a-list-you-have"
+"guides/stewards/spreadsheets.md#get-the-sheet" = "guides/stewards/spreadsheets.md#change-a-module-in-excel"
+"guides/stewards/sources.md#a-newer-one" = "guides/stewards/sources-up-to-date.md#a-newer-one"
+"guides/stewards/sources.md#check" = "guides/stewards/sources-up-to-date.md#check"
+"guides/stewards/sources.md#for-ai-assistants" = "guides/stewards/sources-up-to-date.md#ask-an-ai-assistant"
+"guides/stewards/sources.md#collect" = "guides/stewards/sources-import.md#collect"
+"guides/stewards/sources.md#from" = "guides/stewards/sources-import.md#from"
+"guides/stewards/sources.md#lists" = "guides/stewards/sources-import.md#lists"
+"guides/stewards/sources.md#take-sources-from-another-vocabulary" = "guides/stewards/sources-import.md#take-sources-from-another-vocabulary"
+"guides/stewards/sources.md#the-file" = "reference/sources.md#the-file"
+"guides/stewards/sources.md#kinds" = "reference/sources.md#kinds"
+"guides/stewards/sources.md#fields" = "reference/sources.md#fields"
+"guides/stewards/sources.md#what-termloom-checks" = "reference/sources.md#what-termloom-checks"
+"guides/stewards/sources.md#for-other-tools" = "reference/sources.md#for-other-tools"
+"guides/stewards/articles.md#pictures-formulas-diagrams" = "guides/stewards/articles-pictures.md#pictures-formulas-diagrams"
+"guides/stewards/articles.md#live-parts" = "guides/stewards/articles-pictures.md#live-parts"
+"guides/stewards/articles.md#who-checked-it" = "guides/stewards/articles-keep-right.md#who-checked-it"
+"guides/stewards/articles.md#may-be-out-of-date" = "guides/stewards/articles-keep-right.md#may-be-out-of-date"
+"guides/stewards/articles.md#ask-somebody-who-knows-the-subject" = "guides/stewards/articles-keep-right.md#ask-somebody-who-knows-the-subject"
+"guides/stewards/articles.md#changes-from-readers" = "guides/stewards/articles-keep-right.md#changes-from-readers"
+"guides/stewards/articles.md#what-validate-checks" = "guides/stewards/articles-keep-right.md#the-checks"
+"guides/stewards/articles.md#on-the-website" = "reference/website.md#articles"
+"guides/stewards/publishing.md#the-official-website" = "reference/website.md"
+"guides/stewards/publishing.md#for-programs-and-language-models" = "reference/website.md#for-programs-and-language-models"
+"guides/stewards/publishing.md#what-rests-on-a-source" = "reference/website.md#what-rests-on-a-source"
+"guides/stewards/publishing.md#other-facts" = "reference/website.md#other-facts"
+"guides/stewards/usage-rules.md#module-guidance" = "guides/stewards/module-guidance.md#module-guidance"
+"guides/stewards/usage-rules.md#experts" = "guides/stewards/module-guidance.md#experts"

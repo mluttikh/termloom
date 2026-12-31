@@ -63,7 +63,7 @@ termloom checks every answer against the vocabulary before showing it:
 - a synonym must not be another term's name;
 - a new term must not already be in the module;
 - a usage rule must name one of the terms termloom offered as look-alikes, be at most 300 characters,
-  and pass the [checks on how texts are written](../stewards/usage-rules.md#the-checks): no placeholder,
+  and pass the [checks on how texts are written](../../reference/validation-rules.md#texts-and-what-ai-assistants-read): no placeholder,
   capitals, text to an AI, hedging, link or instruction.
 
 For `usage`, termloom picks the terms people may mix a term up with (one with the same or a similar name,

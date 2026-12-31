@@ -58,8 +58,8 @@ accept them. Their pull request says they were drafted by AI.
 | Broader term | Moves the term under the named term. |
 | Related terms | Adds links to the named terms. |
 | Usage rule | Adds the suggested [usage rules](usage-rules.md), one per line. A major change: the module's steward approves the pull request. |
-| Text of an article | From *Improve this article* on an article's page: replaces that part of the [article](articles.md#changes-from-readers). |
-| An article still holds | From the website's page [*Does this still hold?*](articles.md#ask-somebody-who-knows-the-subject): puts who checked the article, and when, at the top of its file. |
+| Text of an article | From *Improve this article* on an article's page: replaces that part of the [article](articles-keep-right.md#changes-from-readers). |
+| An article still holds | From the website's page [*Does this still hold?*](articles-keep-right.md#ask-somebody-who-knows-the-subject): puts who checked the article, and when, at the top of its file. |
 | New term | Adds the term as a draft, under the broader term from the form. |
 | Several changes (listed) | From *Suggest a change* › *Change the text fields* on the website: makes every change in the list, in one pull request. |
 

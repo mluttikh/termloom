@@ -15,7 +15,7 @@ offers *Change the text fields*, *Describe it in words* and *Propose a narrower 
 The term, its current definition, the page and the website's version are filled in automatically,
 so you always know what the visitor was looking at.
 
-An article has its own buttons: *Improve this article* and *Ask a question* ([more](articles.md#changes-from-readers)).
+An article has its own buttons: *Improve this article* and *Ask a question* ([more](articles-keep-right.md#changes-from-readers)).
 
 ## What happens by itself
 

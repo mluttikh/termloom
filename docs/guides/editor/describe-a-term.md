@@ -99,4 +99,4 @@ notes there are.
 
 A file can say things that the form has no field for, such as a definition with a source of its own. You find
 them in words under **Other facts**, in *Technical details*. Saving keeps them as they are. To change them,
-change the file. The term's page [shows them too](../stewards/publishing.md#other-facts).
+change the file. The term's page [shows them too](../../reference/website.md#other-facts).

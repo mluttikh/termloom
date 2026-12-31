@@ -1130,7 +1130,7 @@ acme:road-transport skos:broader acme:transport-mode .
 
 **Error or warning.** A file in `sources/` isn't complete: it has no title or type, its type isn't one of the kinds, a date isn't written as 2026, 2026-12 or 2026-12-27, or it has a field that termloom doesn't know. Or readers see the same words for it as for another source, so nobody can tell which of the two is meant. Or its fields can't be read, or its text reads like an instruction to an AI assistant.
 
-**How to fix it:** Correct what the message names. The kinds and the fields are in [Sources](../guides/stewards/sources.md#kinds).
+**How to fix it:** Correct what the message names. The kinds and the fields are in [Sources](sources.md#kinds).
 
 ### `source-replaced` { #source-replaced }
 

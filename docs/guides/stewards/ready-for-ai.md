@@ -20,9 +20,9 @@ says how far each module is.
 | `approved` | Its status is approved |
 | `ai-checked` | Text that AI drafted and nobody named has checked (a proposal through [`termloom ai serve`](../engineers/agents.md)) is checked once the term is approved. Text accepted from an AI suggestion or in the editor was checked by the person who accepted it |
 | `disambiguated` | A term with the same name or other name as another term, or a name with the same words (*Shipping container* and *Containers, shipping*), says in its own scope note or usage rules when to use it rather than the other, so it is [not to be confused](usage-rules.md#not-to-be-confused-with) from its side too |
-| `clean-text` | Its texts are written about the business: no [placeholder, words in capitals, or text written to an AI assistant](usage-rules.md#the-checks) |
-| `guidance` | The module as a whole: it has [guidance](usage-rules.md#module-guidance) in the main language, within its budget (no `long-guidance` or `guidance-too-big`). It counts once in the module's score; it isn't about any one term, so it doesn't decide whether a term is ready |
-| `expert` | Only when `checks` names it: the term has an [expert](usage-rules.md#experts) of its own (`dcat:contactPoint`); experts of broader terms don't count |
+| `clean-text` | Its texts are written about the business: no [placeholder, words in capitals, or text written to an AI assistant](../../reference/validation-rules.md#texts-and-what-ai-assistants-read) |
+| `guidance` | The module as a whole: it has [guidance](module-guidance.md#module-guidance) in the main language, within its budget (no `long-guidance` or `guidance-too-big`). It counts once in the module's score; it isn't about any one term, so it doesn't decide whether a term is ready |
+| `expert` | Only when `checks` names it: the term has an [expert](module-guidance.md#experts) of its own (`dcat:contactPoint`); experts of broader terms don't count |
 | `prefixes` | The project as a whole: each namespace has one prefix in all files. It shows, but doesn't count in the score |
 
 Retired terms (deprecated or withdrawn) aren't checked. Well-known short forms such as *ID*, *ISO*, *URL*

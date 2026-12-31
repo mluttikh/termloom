@@ -119,6 +119,6 @@ but it is readable when you need to.
 !!! tip "Many terms at once"
 
     If your terms are in a spreadsheet, `termloom sheet import` adds them all. See
-    [Import a spreadsheet](../../guides/engineers/spreadsheet.md).
+    [Import a spreadsheet](../../guides/stewards/spreadsheets.md).
 
 [Next: check and look at the website →](2-check-and-publish-locally.md){ .md-button }

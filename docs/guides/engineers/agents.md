@@ -219,7 +219,7 @@ definition changed:
 - It changes only those words, and only when they are in the article exactly once. For the words as the file has
   them, `get_article` has `source: true`.
 - It can't touch what stands at the top of the file, between the lines `---`. So an assistant can't say that
-  somebody [checked the article](../stewards/articles.md#who-checked-it).
+  somebody [checked the article](../stewards/articles-keep-right.md#who-checked-it).
 - After you merge it, the article still says that it may be out of date, until a person has read it and says that it holds.
 
 At 20,000 terms a proposal takes about 15 seconds, most of it termloom's checks; on a few hundred, a second.

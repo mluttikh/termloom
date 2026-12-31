@@ -16,7 +16,7 @@ It can stay a glossary, or grow into a taxonomy or an [ontology](../concepts/pip
 | One web application where many people edit at the same moment, for a large thesaurus in many languages | [VocBench](https://vocbench.uniroma2.it/), which is free and has roles for editors and validators. It needs a server. |
 | A supplier with support, or software that tags your documents with the terms | A commercial product, such as [PoolParty](https://www.poolparty.biz/) or [TopBraid EDG](https://www.topquadrant.com/) |
 | Only a website for a SKOS vocabulary that you maintain elsewhere | [Skosmos](https://github.com/NatLibFi/Skosmos) |
-| A list of twenty words for one team | A page in your wiki, or a spreadsheet. When it grows, termloom can [import the list](../guides/engineers/spreadsheet.md). |
+| A list of twenty words for one team | A page in your wiki, or a spreadsheet. When it grows, termloom can [import the list](../guides/stewards/spreadsheets.md). |
 | No Git and no GitHub at all | One of the web applications above |
 
 ## What to know before you start
