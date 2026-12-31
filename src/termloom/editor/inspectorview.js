@@ -190,7 +190,7 @@ export function drawStatusMark(form) {
 /** The head of a term's form, which stays in view as you scroll: its name, its status, the version pill,
  * the module with its steward and the term's experts, and the open proposals of others that change it. The rest
  * comes from secondview.js: what the view is about, the identifier and the tabs of the word's two views. */
-export function termHead(form, name, moduleTitle, view, { means: about = null, ident = null, tabs = null } = {}) {
+export function termHead(form, name, moduleTitle, view, { means: about = null, word = null, ident = null, tabs = null } = {}) {
   const title = h("h1", {}, form.isNew ? (form.forClass ? `New term for the class ${O.name(form.forClass)}` : `New term in ${moduleTitle}`) : name || editor.id);
   const [tone, words, means] = versionState(form, editor.file.path);
   const steward = moduleOf(form.module).steward;
@@ -214,11 +214,11 @@ export function termHead(form, name, moduleTitle, view, { means: about = null, i
     } }, "Show changes");
   editor.changesLine = h("p", { class: "ed-changes-line small", "aria-live": "polite", hidden: true });
   return [h("div", { class: "ed-form-head" },
-    kindLine("term", about),
+    form.isNew ? kindLine("term", about) : null,
     h("div", { class: "ed-form-title" }, title, statusMark(form), editor.pillEl, pending, h("span", { class: "ed-spacer" }), compare),
     ident,
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone." : [
-      h("a", { href: `#module=${form.module}` }, moduleTitle),
+      word, " in ", h("a", { href: `#module=${form.module}` }, moduleTitle),
       steward ? ` · steward ${steward}` : "", experts.length ? ` · ${experts.length === 1 ? "expert" : "experts"} ${experts.join(", ")}` : "",
       " · ", readLink(form.iri), view ? " · " : "", view]),
     editor.changesLine, tabs)];

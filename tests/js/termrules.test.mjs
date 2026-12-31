@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { parse } from "../../src/termloom/editor/turtle.js";
-import { termRules, conceptShapes } from "../../src/termloom/editor/termrules.js";
+import { definitionMayWait, termRules, conceptShapes } from "../../src/termloom/editor/termrules.js";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { checkProject } from "../../src/termloom/editor/checks.js";
 
@@ -29,6 +29,14 @@ test("an older project's rules: one rule for a definition and one per language (
   assert.deepEqual(pick(r.definitions), { single: true, severity: "error", max: null, min: 1, minSeverity: "error", declared: true });
   assert.deepEqual(pick(r.scopeNotes), { single: true, severity: "warning", max: null, min: 0, minSeverity: "error", declared: false }); // the default
   assert.deepEqual(pick(termRules({}).definitions), { single: true, severity: "warning", max: null, min: 0, minSeverity: "error", declared: false });
+});
+
+test("a draft may wait for its definition, unless a shape says itself how bad it is without one", () => {
+  const wait = (text) => definitionMayWait({ "shapes/vocabulary.ttl": parse(text).triples });
+  assert.equal(wait(TEMPLATE), true);
+  assert.equal(definitionMayWait({}), false); // no definition is needed at all
+  const graded = TEMPLATE + "\n[] a sh:NodeShape ; sh:targetClass skos:Concept ; sh:property [ sh:path skos:definition ; sh:minCount 1 ; sh:severity sh:Violation ] .\n";
+  assert.equal(wait(graded), false);
 });
 
 test("several scope notes (the rule turned off), at most 5 examples, a strict tree; a name stays one per language", () => {

@@ -79,7 +79,8 @@ export function quickAdd({ module: moduleId, name = "", broader = [], onAdded = 
       savedAt.set(iriValue, new Date());
       panel.close();
       await refreshChanges();
-      toast(`Added "${label}".`);
+      const open = { label: "Open it", run: () => go(pageHash(iriValue)) };
+      toast(`Added "${label}".`, openFull || onAdded ? {} : { action: open });
       if (openFull) { setState({ justAdded: iriValue }); go(`term=${encodeURIComponent(id)}&edit`); }
       else if (onAdded) onAdded(iriValue);
       else {

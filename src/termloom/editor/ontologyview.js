@@ -31,7 +31,7 @@ import { asText, atTheText, rulesSwitch, rulesTextField } from "./rulesview.js";
 import { changesNow, refreshChanges, saveButtons, savedNote, saveFirst,
   saveThen } from "./saving.js";
 import { saveWord } from "./saveword.js";
-import { formTabs, ident, viewWords } from "./secondview.js";
+import { aboutActions, formTabs, ident, kindWord, viewWords } from "./secondview.js";
 import { sourceList } from "./sourcelist.js";
 import { B, canWrite, changed, editor, langName, moduleTitle, O, S, setState, SHP, snapshotFiles, V, what } from "./state.js";
 import { NS } from "./turtle.js";
@@ -430,28 +430,29 @@ export function renderItemForm() {
   }
 
   const page = `${isIndividual ? "i" : "o"}/${encodeURIComponent(editor.id)}.html`;
-  const view = form.isNew ? null : h("a", { href: S.siteUrl ? S.siteUrl + page : "../" + page, target: "_blank", rel: "noopener", class: "small" }, "View on the website");
+  const url = S.siteUrl ? S.siteUrl + page : "../" + page;
+  const view = form.isNew || !ro ? null : h("a", { href: url, target: "_blank", rel: "noopener", class: "small" }, "View on the website");
   $("#ed-content").replaceChildren(h("form", { class: "ed-form", onsubmit: (e) => { e.preventDefault(); saveWord(); } },
     form.isNew || form.kind !== "class" ? null : breadcrumbs(form.iri, (v) => (O.items.get(v)?.parents || []).filter((p) => O.items.has(p)), (v) => O.name(v), itemHref),
-    kindLine(form.kind, viewWords(form.kind)),
+    form.isNew ? kindLine(form.kind, viewWords(form.kind)) : null,
     h("div", { class: "ed-form-title" }, h("h1", {}, form.isNew ? (isClass && form.term ? `New class for the term ${V.label(form.term)}` : `New ${what(form.kind)} in ${moduleTitle(form.module)}`) : name || editor.id), statusMark(form)),
-    form.isNew ? null : ident(form.iri),
+    view && ident(form.iri),
     h("p", { class: "ed-sub" }, form.isNew ? "Fill in at least a name; a definition helps everyone."
-      : [moduleTitle(form.module), " · ", readLink(form.iri), view ? " · " : "", view]),
+      : [kindWord(form.kind), " in ", moduleTitle(form.module), " · ", readLink(form.iri), view ? " · " : "", view]),
     isClass || isIndividual ? formTabs(form, name, ro) : null,
     liveSummary(),
     ...sections, detailsBox, effectsBox(consequences), problems,
     ro ? h("p", { class: "muted" }, B ? `You can't change this ${what(form.kind)} here.` : ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."])
       : h("div", { class: "ed-actions" }, ...saveButtons(saveBtn, saveWord),
         h("button", { class: "ed-btn", type: "button", onclick: discard }, form.isNew ? "Cancel" : "Undo changes"),
-        form.isNew || !isClass ? null : h("button", { class: "ed-btn", type: "button", onclick: () => go(`newclass=${form.module}&under=${encodeURIComponent(editor.id)}`) }, "+ Narrower class"),
-        form.isNew || !isClass ? null : h("button", { class: "ed-btn", type: "button", onclick: () => go(`newproperty=${form.module}&domain=${encodeURIComponent(editor.id)}`) }, "+ Property"),
         status,
         form.isNew ? null : moreMenu([
+          isClass ? { label: "Add a narrower class", run: () => go(`newclass=${form.module}&under=${encodeURIComponent(editor.id)}`) } : null,
+          isClass ? { label: "Add a property", run: () => go(`newproperty=${form.module}&domain=${encodeURIComponent(editor.id)}`) } : null,
           ["deprecated", "withdrawn"].includes(O.items.get(form.iri)?.status) ? null : { label: "Change identifier…", run: askRename },
           isIndividual && !["deprecated", "withdrawn"].includes(form.status) ? { label: "Use a term instead…",
             run: () => askOneValue([[form.iri, termFor(V, O, form.iri)]], (plan) => go(pageHash(plan.done[0][1]))) } : null,
-          { label: "Copy link", run: copyLink },
+          { label: "Copy link", run: copyLink }, ...aboutActions(form.iri, url),
           { label: `Delete ${what(form.kind)}…`, run: askDeleteItem, danger: true }]))));
   foldSections($(".ed-form"), itemSummaries(form, others));
   addHelp($(".ed-form"), form.kind);

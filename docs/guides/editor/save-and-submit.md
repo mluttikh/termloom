@@ -54,7 +54,7 @@ termloom edit              # or: termloom edit green-bean
 ```
 
 The same editor opens at `http://127.0.0.1:8001`, and saves straight into the project's files. You don't sign
-in. The top bar says *Your files*, or *Your files · 3 not committed*.
+in. The top bar says *Your files*, or *Your files · 3 changed*.
 
 ### Propose your changes
 

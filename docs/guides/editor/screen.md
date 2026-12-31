@@ -43,6 +43,9 @@ Not everything is there:
 **The head** stays in view as you scroll. It says whether the term is published, changed or in review, and has
 its module, steward and experts. **Pending changes (2)** means that proposals of others change it too.
 
+**Below the form** are *Save*, *Undo changes* and **More actions**: add a narrower term, copy the identifier, see the page on the
+website, merge, deprecate and delete.
+
 **Show changes**, at the right of the head, marks each field that differs from the published version, with
 what it was.
 

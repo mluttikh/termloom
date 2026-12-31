@@ -41,6 +41,13 @@ function blank(field) {
   return { single: !!d, severity: d ? d[0] : "error", max: null, min: 0, minSeverity: "error", declared: false, shapes: [] };
 }
 
+/** Whether a draft may still wait for its definition: a definition is needed, and no shape says itself how bad it is without one
+ * (checks.js, validate.py: a warning for a draft, an error once approved). */
+export function definitionMayWait(shapeFiles) {
+  const needs = conceptShapes(shapeFiles).filter((s) => s.path === SKOS("definition") && s.min && !s.off);
+  return needs.length > 0 && needs.every((s) => !s.graded);
+}
+
 /** The property shapes of the node shapes for terms (sh:targetClass skos:Concept) in shape files ({path: [[s, p, o],
  * ...]}), whose path is one property: [{ id, path, unique, min, max, severity, graded (the shape says how bad it is itself), message,
  * off }], in file order. */

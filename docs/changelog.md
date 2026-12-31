@@ -23,6 +23,11 @@ when they do.
 
 ### Changed
 
+- **A calmer form: words and buttons.** Below a form are now only *Save*, *Undo changes* and *More actions*, in one row. *+ Narrower term*, *+ Narrower class*
+  and *+ Property* are in *More actions*, with the identifier to copy and the page on the website. The head of the form is two lines shorter. The definition says *needed for approval*
+  instead of *required*, where a draft may wait for it. On your own computer, *As committed* is now *No changes*, and *not committed* is *in your files*. After adding a
+  term in the panel, the message has *Open it*.
+
 - **The number in a tree counts every level.** In a module's tree on the website, the number beside a term said how many terms are directly below it. It now
   counts the terms below those too. The tree in the editor has the same number.
 

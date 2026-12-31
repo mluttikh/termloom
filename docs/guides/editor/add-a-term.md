@@ -3,12 +3,12 @@
 Use this for a word that your vocabulary doesn't have yet. First look whether it is there under
 [another name](#is-it-there-already).
 
-1. Click **+ New term** (or press `N`). Or open the broader term and click **+ Narrower term**; the broader
+1. Click **+ New term** (or press `N`). Or open the broader term and choose **Add a narrower term** under *More actions*; the broader
    term is then filled in.
 2. Fill in the name, the definition and the broader term. Do you know where the definition comes from? Choose or type
    the [source](../stewards/sources.md). Press Enter after each other name.
 3. Read *In short*. It says what you wrote as a sentence: *Block pallet is a kind of Pallet.* Is that true?
-4. Click **Add term**. It is saved as a draft. With **Add, then add details** the full form opens as well.
+4. Click **Add term**. It is saved as a draft, and the message has a link to open it. With **Add, then add details** the full form opens as well.
 
 ![Adding a term: a short panel with name, definition and broader term](../../assets/screens/quick-add.png){ width="360" }
 

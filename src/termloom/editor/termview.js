@@ -18,7 +18,7 @@ import { entity, moreHtml } from "./page.js";
 import { breadcrumbs, foldSections, moreMenu, plural, renderMessage } from "./parts.js";
 import { essentials, ESSENTIALS_HIDES, remember, setView, slowWay, whatsHidden } from "./prefs.js";
 import { answerChange, answersNote, requestNamed } from "./requestsview.js";
-import { formTabs, ident, viewWords } from "./secondview.js";
+import { aboutActions, formTabs, ident, kindWord, viewWords } from "./secondview.js";
 import { saveButtons, savedNote, saveThen } from "./saving.js";
 import { saveWord } from "./saveword.js";
 import { B, canWrite, editor, hasOntology, justAdded, langName, moduleOf, O, parked, pendingAction, S,
@@ -108,7 +108,7 @@ export function renderForm() {
   const extras = (key, l) => extraTexts(form, key, l, ro);
   // The rules for terms (termrules.js, from the shapes): "required" beside a field's name, one box or a list.
   const rules = V.rules;
-  const need = (key) => (rules[key] && rules[key].min ? h("span", { class: "ed-required" }, "required") : null);
+  const need = (key) => (rules[key] && rules[key].min ? h("span", { class: "ed-required" }, key === "definitions" && V.definitionMayWait ? "needed for approval" : "required") : null);
 
   const idInput = h("input", { class: "ed-input", value: editor.id, disabled: ro || !form.isNew, name: "id",
     oninput: (e) => { editor.id = e.target.value.trim(); editor.idTouched = true; markDirty(); } });
@@ -192,11 +192,11 @@ export function renderForm() {
   editor.statusEl = status;
   $("#ed-sb-save").textContent = status.textContent;
 
-  const view = form.isNew ? null : h("a", { href: termUrl(editor.id), target: "_blank", rel: "noopener", class: "small" }, "View on the website");
+  const view = form.isNew || !ro ? null : h("a", { href: termUrl(editor.id), target: "_blank", rel: "noopener", class: "small" }, "View on the website");
   $("#ed-content").replaceChildren(h("form", { class: "ed-form", onsubmit: (e) => { e.preventDefault(); saveWord(); } },
     form.isNew ? null : breadcrumbs(form.iri, (v) => (V.terms.get(v)?.broader || []).filter((b) => V.terms.has(b)), (v) => V.label(v),
       (v) => `#term=${encodeURIComponent(V.terms.get(v).id)}`),
-    ...termHead(form, name, moduleTitle, view, { means: viewWords("term"), ident: form.isNew ? null : ident(form.iri), tabs: formTabs(form, name, ro) }),
+    ...termHead(form, name, moduleTitle, view, { means: viewWords("term"), word: kindWord("term"), ident: view && ident(form.iri), tabs: formTabs(form, name, ro) }),
     added,
     answersNote(editor.answers),
     liveSummary(),
@@ -280,9 +280,9 @@ export function renderForm() {
     ro ? h("p", { class: "muted" }, B ? "You can't change this term here." : ["Viewing only. ", h("a", { href: "#signin" }, "Sign in"), " to make changes."])
       : h("div", { class: "ed-actions" }, ...saveButtons(saveBtn, saveWord),
         h("button", { class: "ed-btn", type: "button", onclick: discard }, form.isNew ? "Cancel" : "Undo changes"),
-        form.isNew ? null : h("button", { class: "ed-btn", type: "button", onclick: () => addTerm({ module: form.module, broader: [form.iri] }) }, "+ Narrower term"),
         status,
-        form.isNew ? null : moreMenu(termActions(form.iri, (run) => run)))));
+        form.isNew ? null : moreMenu([{ label: "Add a narrower term", run: () => addTerm({ module: form.module, broader: [form.iri] }) },
+          ...termActions(form.iri, (run) => run), ...aboutActions(form.iri, termUrl(editor.id))]))));
   foldSections($(".ed-form"), termSummaries(form, lang, others));
   if (!ro) addFieldMenu($(".ed-form"), form, lang, detailsBox);
   if (essentials()) essentialsForm($(".ed-form"), form, detailsBox);

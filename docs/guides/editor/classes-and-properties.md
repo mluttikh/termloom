@@ -13,7 +13,7 @@ list. Saving, moving, deleting and undoing work as for terms.
 | A class for a term that your questions name | **Make a class** under *What to do next*, on the module's page |
 | A class for another term | **+ The class**, at the top of the term's form |
 | A term for a class | **+ The term**, at the top of the class's form |
-| A property of a class | **+ Property** on the class's form |
+| A property of a class | **Add a property**, under *More actions* on the class's form |
 | A member of a class | **+ Individual** on the class's form |
 
 ## A class for a term

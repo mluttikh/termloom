@@ -29,7 +29,7 @@ export function addWords(formEl, kind = "") {
     if (only && only !== kind) continue;
     const box = field?.split(", ").map((x) => formEl.querySelector(`[data-field="${x}"]`)).find(Boolean);
     const head = box ? box.querySelector(":scope > span, :scope > legend") : section ? heads.get(section) : mark ? formEl.querySelector(`[data-mark="${mark}"]`)
-      : own && own === kind ? formEl.querySelector(":scope > .ed-kind") : null;
+      : own && own === kind ? formEl.querySelector(".ed-kind") : null;
     if (!head) continue;
     const kept = explained();
     const words = h("div", { class: "explained", id: `explained-${WORDS.findIndex((x) => x.name === name)}`, hidden: !kept.has(name) },
@@ -50,6 +50,6 @@ export function addWords(formEl, kind = "") {
     else head.append(" ", button);
     // Below its field, so that the field stays where it is; below a heading, as what follows can be long.
     if (box) box.after(words);
-    else (head.parentElement.tagName === "SUMMARY" ? head.parentElement : head).after(words);
+    else (head.closest("summary, p") || head).after(words);
   }
 }

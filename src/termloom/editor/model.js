@@ -14,7 +14,7 @@ import { ALLOWED } from "./aiready.js";
 import { MAX_EXPERTS, handle as expertHandle, iriOf as expertIri } from "./experts.js";
 import { nameForSource, replacementFor, shortName, sourceAt, sourceIri, sourceWords } from "./sourcefiles.js";
 import { followTerms } from "./follow.js";
-import { termRules } from "./termrules.js";
+import { definitionMayWait, termRules } from "./termrules.js";
 import { GROUP, ORDERED_GROUP, MEMBER, MEMBER_LIST, describeGroup, applyGroup, setMember, replaceMember } from "./groups.js";
 
 const SKOS = (n) => NS.skos + n;
@@ -915,7 +915,13 @@ export class Vocabulary {
     const files = {};
     for (const [p, f] of this.files) if (!f.error && this.isShapeFile(p)) files[p] = f.triples;
     this.rulesAt = this.version;
+    this.mayWait = definitionMayWait(files);
     return (this.rulesMemo = termRules(files));
+  }
+
+  /** Whether a definition is needed only once a term is approved (termrules.js). */
+  get definitionMayWait() {
+    return !!this.rules && this.mayWait;
   }
 
   check(form, id) {

@@ -3,7 +3,7 @@
 
 import { an } from "./fields.js";
 import { go, itemHref, pageHash, renderTree } from "./nav.js";
-import { curie } from "./page.js";
+import { curie, PAGE_KINDS } from "./page.js";
 import { helpLink, renderMessage } from "./parts.js";
 import { essentials } from "./prefs.js";
 import { saveStatus, unsavedWords } from "./saving.js";
@@ -19,10 +19,21 @@ const idOf = (v) => (V.terms.get(v) || O.items.get(v)).id;
 /** What the view is about, for the line above the name: "Term: what people mean by this word". */
 export const viewWords = (kind) => (VIEW_WORDS[kind] ? h("span", { class: "ed-kind-means" }, `: ${VIEW_WORDS[kind]}`) : null);
 
+async function copyIdentifier(v) {
+  try { await navigator.clipboard.writeText(v); toast("Copied."); } catch { toast(v); }
+}
+
 /** The identifier under a name, short, with a button that copies the whole of it. */
 export const ident = (v) => h("p", { class: "ed-ident" }, h("code", {}, curie(V, v)),
   h("button", { type: "button", class: "ed-btn link small", title: "Copy the full identifier", "aria-label": "Copy the full identifier",
-    onclick: async () => { try { await navigator.clipboard.writeText(v); toast("Copied."); } catch { toast(v); } } }, "Copy"));
+    onclick: () => copyIdentifier(v) }, "Copy"));
+
+/** What kind of thing the form is about, as the first word of the line under its name (its explanation goes with it: formhelp.js). */
+export const kindWord = (kind) => h("span", { class: "ed-kind", title: VIEW_WORDS[kind] || null }, PAGE_KINDS[kind] || "Property");
+
+/** What More actions has for each form: its identifier, and its page on the website. */
+export const aboutActions = (v, url) => [{ label: "Copy the identifier", run: () => copyIdentifier(v) },
+  { label: "View on the website", run: () => { window.open(url, "_blank", "noopener"); } }];
 
 /**
  * The tabs of a word: The term and The class, or the thing. `kind` is the view that is open, `name` its name and `linked` the keys on

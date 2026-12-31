@@ -112,7 +112,7 @@ def test_a_term_form_keeps_its_head_in_view():
     head = body("termHead")
     assert "versionState(" in head and "steward" in head and "Pending changes (" in head
     state = body("versionState")
-    for words in ("in your changes", "in review", "not committed", '"Published"'):
+    for words in ("in your changes", "in review", "in your files", "No changes", '"Published"'):
         assert words in state, words
     assert "versionState(" in body("refreshChanges")
     assert ".ed-form-head { position: sticky;" in (EDITOR / "editor.css").read_text()
