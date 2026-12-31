@@ -135,7 +135,7 @@ def test_nothing_that_is_published_tells_what_is_internal_or_restricted(sourced,
     assert [n for n, t in texts.items() if "sources/deal" in t] == ["edit/snapshot.json"]  # the project's own files, for the editor
     for mode in ("local", "github"):
         assert not any(s in json.dumps(editor_settings(load_config(sourced), mode)) for s in SECRETS)
-    everything = Graph().parse(next(out.glob("downloads/*.ttl")))
+    everything = Graph().parse(out / "downloads/t.ttl")
     assert (URIRef(T + "sources/pol-14"), DCTERMS.title, Literal("On time", lang="en")) in everything
     assert not list(everything.predicates(URIRef(T + "sources/deal")))
 
@@ -150,7 +150,7 @@ def test_the_data_of_a_page_says_what_its_sources_are(sourced, tmp_path):
     about_truck(sourced, f'\n<{T}truck> <{DCTERMS.source}> <https://trucks.example/rules>, "The road act"@en .\n')
     build(sourced, out)
     truck, en1 = URIRef(T + "truck"), URIRef(T + "sources/en-1")
-    everything = Graph().parse(next(out.glob("downloads/*.ttl")))
+    everything = Graph().parse(out / "downloads/t.ttl")
     said = lambda g: {(p, o) for p in (DC.source, DCTERMS.source, CMNS_AV.directSource) for o in g.objects(truck, p)}  # noqa: E731
     for g in (Graph().parse(out / "c/truck.ttl"), Graph().parse(out / "c/truck.jsonld", format="json-ld")):
         for node in (en1, EN2):  # the one it names, and the one that came in its place
@@ -158,7 +158,7 @@ def test_the_data_of_a_page_says_what_its_sources_are(sourced, tmp_path):
         assert (EN2, DCTERMS.title, Literal('The "new" trucks \\ é', lang="en")) in g and not list(g.predicates(URIRef(T + "sources/pol-14")))
         assert said(g) == said(everything) == {*QUOTE, (DC.source, Literal("A restricted source")), (DC.source, Literal("The road act", lang="en")),
                                                (DCTERMS.source, URIRef("https://trucks.example/rules"))}
-    assert "sources/deal" not in read(out, "c/truck.ttl") + next(out.glob("downloads/*.ttl")).read_text(encoding="utf-8")
+    assert "sources/deal" not in read(out, "c/truck.ttl") + (out / "downloads/t.ttl").read_text(encoding="utf-8")
     assert "\n@prefix dc: " in read(out, "c/truck.ttl") and read(out, "c/driver.ttl") == (sourced / "vocab/fleet/driver.ttl").read_text(encoding="utf-8")
 
 
@@ -243,7 +243,7 @@ def test_sources_of_every_kind_leave_with_an_address_and_words_and_come_back(man
 def test_the_page_and_the_download_say_the_same_of_every_source(many, tmp_path):
     out = tmp_path / "site"
     build(many.root, out)
-    page, everything = Graph().parse(out / "c/truck.ttl"), Graph().parse(next(out.glob("downloads/*.ttl")))
+    page, everything = Graph().parse(out / "c/truck.ttl"), Graph().parse(out / "downloads/t.ttl")
     sources = Outward(many)
     named = set(page.objects(URIRef(T + "truck")))
     for key, name in sources.names.items():
