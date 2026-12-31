@@ -57,6 +57,7 @@ input[data-lpignore] + div[data-lastpass-icon-root], textarea[data-lpignore] + d
 .ed-tree a.current.changed::after { color: var(--on-accent); }
 .ed-tree .twisty { flex: none; width: 14px; margin-left: -14px; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0; font-size: var(--text-sm); }
 .ed-tree .draft { color: var(--muted); font-size: var(--text-sm); margin-left: 4px; }
+.ed-tree .ed-below { flex: none; margin-left: 4px; font-variant-numeric: tabular-nums; }
 .ed-tree .deprecated a { text-decoration: line-through; color: var(--muted); }
 .ed-tree .again a { color: var(--muted); font-style: italic; }
 .ed-content { padding: 24px 32px 80px; min-width: 0; }

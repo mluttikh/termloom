@@ -355,6 +355,7 @@ class SiteBuilder(SiteViews):
                     n_classes=len(self.classes), n_properties=len(self.properties), downloads=c.downloads,
                     ai_score=c.ai["score"], n_articles=len(self.articles.listed("")))
         self.render("terms.html", "terms.html", **self.az(c.views))
+        self.render("terms-by-subject.html", "terms-by-subject.html", **self.by_subject(c.views))
         if not self.preview:  # a preview has its own Changes page: what the proposal changes
             self.render("recent.html", "recent.html", days=self.recent(c.views, c.onto))
         write_feeds(self, self.changed(c.views, c.onto))

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "macros.html" import status_badge, terms_order with context %}
+{% macro name(r) %}<a href="{{ r.url }}"{% if r.definition %} title="{{ r.definition }}"{% endif %}>{{ r.label }}</a>{% if r.status and r.status != usual %} {{ status_badge(r.status) }}{% endif %}{% endmacro %}
+{% macro names(refs) %}{% for r in refs %}<li>{{ name(r) }}</li>{% endfor %}{% endmacro %}
+{% macro branch(b) %}
+<li><details{% if b.open %} open{% endif %}>
+<summary><span class="subject">{{ name(b.ref) }}</span><span class="size" aria-hidden="true"><span style="width: {{ (100 * b.count / largest) | round(1) }}%"></span></span><span class="count">{{ b.count }}<span class="said"> term{{ "s" if b.count != 1 }} below</span></span></summary>
+{% if b.branches %}<ul class="tree">{% for x in b.branches %}{{ branch(x) }}{% endfor %}</ul>{% endif %}
+{% if b.single %}<ul class="single">{{ names(b.single) }}</ul>{% endif %}
+</details></li>
+{% endmacro %}
+{% block title %}Terms by subject · {{ cfg.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ root }}index.html">Home</a> › Terms</nav>
+<h1>Terms</h1>
+{{ terms_order("subject") }}
+<p class="lead">{% if count == 1 %}One term{% else %}All {{ count }} terms{% endif %}, by subject. The number and the bar say how many terms are below, at every level.</p>
+{% if usual %}<p class="muted">{% if all_same %}{{ "Every term is" if count != 1 else "It is" }} {{ "a draft" if usual == "draft" else usual }}.{% else %}A term is {{ "a draft" if usual == "draft" else usual }} unless it says something else.{% endif %}</p>{% endif %}
+{% if modules %}
+<div class="toolbar js-only">
+  <button type="button" data-tree="open">Expand all</button>
+  <button type="button" data-tree="close">Collapse all</button>
+</div>
+<ul class="tree root subjects">{% for m in modules %}{{ branch(m) }}{% endfor %}</ul>
+{% elif not rest %}<p class="muted">No terms yet.</p>{% endif %}
+{% if rest %}<p class="muted small subjects-rest">Without a place in a subject:</p><ul class="single">{{ names(rest) }}</ul>{% endif %}
+{% endblock %}

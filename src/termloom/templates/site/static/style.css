@@ -379,6 +379,22 @@ ul.tree li { margin: 2px 0; }
 ul.tree summary { cursor: pointer; padding: 3px 0; }
 ul.tree .leaf { display: inline-block; padding: 3px 0 3px 18px; }
 ul.tree .count { font-size: var(--text-sm); color: var(--muted); margin-left: 8px; }
+/* Terms by subject: a row per term with others below it (name, bar, number), then the rest in one running line. */
+.subjects { max-width: 46rem; --bar: clamp(72px, 26vw, 16rem); }
+.subjects > li { margin: 0 0 14px; }
+.subjects > li > details > summary .subject { font-weight: 600; font-size: var(--text-md); }
+.subjects summary { display: grid; grid-template-columns: 1em minmax(0, 1fr) var(--bar) 3.2em; gap: 8px; align-items: center; list-style: none; }
+.subjects summary::-webkit-details-marker { display: none; }
+.subjects summary::before { content: "▸"; color: var(--muted); }
+.subjects details[open] > summary::before { content: "▾"; }
+.subjects .size > span { display: block; min-width: 2px; height: 10px; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--accent); opacity: .55; }
+.subjects.tree .count { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.subjects .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+ul.single { list-style: none; margin: 2px 0 8px; padding: 0 0 0 calc(1em + 8px); max-width: 46rem; line-height: 1.7; }
+ul.single li { display: inline; margin: 0; }
+ul.single .badge { margin-right: 0; }
+ul.single li:not(:last-child)::after { content: ", "; }
+.subjects-rest { margin-bottom: 0; }
 .steps li { margin-bottom: 10px; }
 
 /* The term page: the line under the name, the feedback buttons and the phone's jump to them (entity.html) */

@@ -12,7 +12,8 @@ The website has:
   any), **Changes** and **Explore** (a menu with the Map, the Network and Pictures, those the project
   has), the search box (press `/` or ⌘K) and a button for the theme (as the computer is set, light or
   dark);
-- **Terms**: every term, A to Z, with its module and the start of its definition;
+- **Terms**: every term, A to Z, with its module and the start of its definition, or *By subject*: the modules and their
+  largest subjects first, with a bar and a number for how many terms are below each;
 - **Changes**: the terms, classes, properties and articles changed most recently, by day and by change (in a
   preview, what the proposal changes), and [feeds](#follow-the-changes) to follow them;
 - a home page with the modules, and a page per module with its terms as a tree;

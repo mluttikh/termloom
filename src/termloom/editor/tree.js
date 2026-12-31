@@ -37,6 +37,14 @@ export function treeRows(roots, children, isOpen) {
   return rows;
 }
 
+/** How many different nodes are below `v`, at every level; `children(v)` as for treeRows. */
+export function countBelow(v, children) {
+  const seen = new Set([v]);
+  const stack = [v];
+  while (stack.length) for (const k of children(stack.pop())) if (!seen.has(k)) { seen.add(k); stack.push(k); }
+  return seen.size - 1;
+}
+
 /** The rows to draw, [first, end), for a list scrolled to `top` in a view `height` high: those in view
  * and `extra` more on either side, so a quick scroll shows no gap. */
 export function visibleRange(top, height, rowHeight, count, extra = 8) {

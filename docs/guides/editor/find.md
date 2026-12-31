@@ -21,7 +21,8 @@ At the left are the module's terms or classes, from general to specific. A term 
 under each of them, in italics after the first. *Filter this tree* makes it shorter. With the arrow keys: up
 and down move, right opens a branch, and left closes it or goes to the broader term.
 
-The number beside a term is how much open feedback it has.
+The grey number beside a term says how many terms are below it, at every level. The number in a coloured mark is how much
+open feedback it has.
 
 ## Find and filter
 

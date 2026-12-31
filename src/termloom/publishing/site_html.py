@@ -79,7 +79,7 @@ def badge(label: str, score: float | None, minimum: float | None = None) -> str:
 
 
 NAV_PAGES = {"map.html": "map", "network.html": "network", "views.html": "pictures", "views": "pictures", "sources.html": "sources", "sources": "sources",
-             "data": "data", "reviews.html": "reviews", "r": "reviews", "terms.html": "terms", "recent.html": "changes",
+             "data": "data", "reviews.html": "reviews", "r": "reviews", "terms.html": "terms", "terms-by-subject.html": "terms", "recent.html": "changes",
              "changes.html": "changes", "check-articles.html": "articles"}
 
 

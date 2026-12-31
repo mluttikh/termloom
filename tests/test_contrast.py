@@ -18,6 +18,7 @@ EDITOR_CSS = SRC / "editor" / "editor.css"
 
 # Rules with a background but no text in them.
 NO_TEXT = {".step-bar li.ready",  # a 6px progress bar
+           ".subjects .size > span",  # a bar
            ".ed-dot", ".ed-dot.s-approved", ".ed-dot.s-draft", ".ed-dot.s-deprecated", ".ed-dot.s-withdrawn"}  # a status dot on a chip
 # Tokens the editor's script sets on the page.
 SET_BY_SCRIPT = {"--side-height", "--top-h"}  # treeview.js fitSidebar

@@ -9,6 +9,7 @@ import html
 import json
 import re
 import subprocess
+from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -129,6 +130,14 @@ class GroupView:
 class TreeNode:
     ref: Ref
     children: list[TreeNode]
+    under: frozenset[str] = frozenset()  # the IRIs of all below it, at every level: one with two places counts once
+
+    def __post_init__(self) -> None:
+        self.under = frozenset().union(*(n.under | {n.ref.iri} for n in self.children))
+
+    @property
+    def below(self) -> int:
+        return len(self.under)
 
 
 RECENT = 60  # the changes on the Changes page
@@ -411,6 +420,29 @@ class SiteViews:
         order = sorted(groups, key=lambda k: (k == "#", k))
         return {"count": len(views), "groups": [{"letter": k, "key": "other" if k == "#" else k.lower(), "terms": groups[k]}
                                                for k in order]}
+
+    def by_subject(self, views: dict, root: str = "") -> dict:
+        """The Terms page by subject: each module's terms as a tree. At each level first the terms that have others below
+        them, the largest first, then the rest by name. A module is open, and so is a branch with more than half of what
+        its parent has: closed, it would hide most of it. `rest`: the terms that no tree has, such as the old
+        identifier of a renamed term. `usual`: the status that most terms have, said once above the tree."""
+        def arrange(nodes: list[TreeNode], whole: int) -> dict:
+            branches = sorted((n for n in nodes if n.children), key=lambda n: (-n.below, n.ref.label.casefold()))
+            return {"branches": [{"ref": n.ref, "count": n.below, "open": n.below * 2 > whole, **arrange(n.children, n.below)}
+                                 for n in branches],
+                    "single": [n.ref for n in nodes if not n.children]}
+
+        modules, shown = [], set()
+        for m in self.cfg.modules:
+            top = TreeNode(Ref(m.title, f"{root}m/{m.id}.html", self.cfg.scheme_iri(m.id)), self.tree(m, root))
+            shown |= top.under
+            if top.children:
+                modules.append({"ref": top.ref, "count": top.below, "open": True, **arrange(top.children, top.below)})
+        statuses = Counter(v.status for v in views.values() if v.status)
+        usual = statuses.most_common(1)[0][0] if statuses else ""
+        rest = sorted((self.ref(c, root) for c in views if str(c) not in shown), key=lambda r: r.label.casefold())
+        return {"count": len(views), "modules": modules, "rest": rest, "largest": max((m["count"] for m in modules), default=1),
+                "usual": usual, "all_same": statuses[usual] == len(views)}
 
     def recent(self, views: dict, onto: dict) -> list[dict]:
         """The Changes page: the entities and articles whose file changed most recently (RECENT), by day, newest first."""

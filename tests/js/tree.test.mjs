@@ -1,7 +1,7 @@
 // The sidebar tree: which rows it shows, and which part of them is drawn.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { treeRows, visibleRange, pathsTo } from "../../src/termloom/editor/tree.js";
+import { countBelow, treeRows, visibleRange, pathsTo } from "../../src/termloom/editor/tree.js";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { SETTINGS, syntheticFiles } from "./fixtures/synthetic.mjs";
 
@@ -18,6 +18,13 @@ test("a tree shows each open branch, and a term with two parents under both", ()
 test("a loop in the hierarchy ends the branch", () => {
   const loop = { x: ["y"], y: ["z"], z: ["x", "y"] };
   assert.deepEqual(show(treeRows(["x"], (v) => loop[v], () => true)), ["x", "  y", "    z"]);
+});
+
+test("what is below a term counts every level, a term with two places once, and a loop ends", () => {
+  const kids = { a: ["b", "c"], b: ["d", "e"], c: ["d"], d: [], e: [], x: ["y"], y: ["x"] };
+  assert.equal(countBelow("a", (v) => kids[v]), 4);
+  assert.equal(countBelow("d", (v) => kids[v]), 0);
+  assert.equal(countBelow("x", (v) => kids[v]), 1);
 });
 
 test("only the rows in view are drawn, and a few more", () => {

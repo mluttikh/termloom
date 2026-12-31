@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% from "macros.html" import status_badge with context %}
+{% from "macros.html" import status_badge, terms_order with context %}
 {% block title %}Terms · {{ cfg.title }}{% endblock %}
 {% block content %}
 <nav class="crumbs"><a href="{{ root }}index.html">Home</a> › Terms</nav>
 <h1>Terms</h1>
+{{ terms_order("az") }}
 <p class="lead">All {{ count }} terms, A to Z{% if cfg.modules|length > 1 %}, from every module{% endif %}. Search finds them by their other names too.</p>
 <nav class="az" aria-label="Letters">{% for g in groups %}<a href="#letter-{{ g.key }}">{{ g.letter }}</a>{% endfor %}</nav>
 {% for g in groups %}

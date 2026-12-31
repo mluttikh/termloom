@@ -13,7 +13,7 @@
   <li>
     {% if n.children %}
     <details{% if depth < 1 %} open{% endif %}>
-      <summary><a href="{{ n.ref.url }}" title="{{ n.ref.definition }}">{{ n.ref.label }}</a>{{ status_badge(n.ref.status) if n.ref.status != 'approved' }}<span class="count">{{ n.children|length }}</span></summary>
+      <summary><a href="{{ n.ref.url }}" title="{{ n.ref.definition }}">{{ n.ref.label }}</a>{{ status_badge(n.ref.status) if n.ref.status != 'approved' }}<span class="count" title="{{ n.below }} below, at every level">{{ n.below }}</span></summary>
       {{ tree(n.children, depth + 1) }}
     </details>
     {% else %}
@@ -22,6 +22,11 @@
   </li>
   {% endfor %}
 </ul>
+{% endmacro %}
+
+{# The two orders of the Terms page, each a page of its own (so without JavaScript, and to link to). #}
+{% macro terms_order(now) %}
+<nav class="map-what" aria-label="Order"><a href="terms.html"{% if now == "az" %} aria-current="true"{% endif %}>A to Z</a><a href="terms-by-subject.html"{% if now == "subject" %} aria-current="true"{% endif %}>By subject</a></nav>
 {% endmacro %}
 
 {% macro ref_links(refs) -%}

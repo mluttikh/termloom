@@ -47,6 +47,29 @@ def test_terms_a_to_z_and_the_latest_changes(config, tmp_path):
     assert "<h1>Changes</h1>" in recent  # with the history of the files, or saying it has none
 
 
+def test_terms_by_subject(config, tmp_path):
+    """Every term once, each subject with how many are below it at every level, on a page that needs no JavaScript."""
+    fleet = config.root / "vocab" / "fleet"
+    van = next(p for p in fleet.rglob("*.ttl") if "t:van" in p.read_text(encoding="utf-8"))
+    text = van.read_text(encoding="utf-8")
+    broader = re.search(r"skos:broader +t:vehicle", text)
+    assert broader
+    van.write_text(text.replace(broader.group(), "skos:broader t:truck"), encoding="utf-8")
+    out = tmp_path / "site"
+    SiteBuilder(load_project(load_config(config.root)), out).build()
+    page = (out / "terms-by-subject.html").read_text(encoding="utf-8")
+    assert current(page) == ["Terms"]
+    assert '<a href="terms-by-subject.html" aria-current="true">By subject</a>' in page
+    assert 'href="terms-by-subject.html">By subject</a>' in (out / "terms.html").read_text(encoding="utf-8")
+    main = page[page.index('<ul class="tree root subjects">'):page.index("</main>")]
+    rows = re.findall(r'<span class="subject"><a href="([^"]+)".*?<span class="count">(\d+)<', main, re.DOTALL)
+    assert rows == [("m/fleet.html", "4"), ("c/vehicle.html", "2"), ("c/truck.html", "1")]
+    assert sorted(re.findall(r'href="c/([^"]+)\.html"', main)) == ["driver", "truck", "van", "vehicle"]
+    assert "A term is approved unless it says something else." in page and main.count('class="badge') == 1  # Van, a draft
+    module = (out / "m" / "fleet.html").read_text(encoding="utf-8")
+    assert 'title="2 below, at every level">2</span>' in module
+
+
 def test_which_item_a_page_is():
     assert nav_current("m/fleet.html", {}) == "m:fleet"
     assert nav_current("views/pallets.html", {}) == nav_current("views.html", {}) == "pictures"

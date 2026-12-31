@@ -8,7 +8,7 @@ import { KIND_NAMES } from "./ontology.js";
 import { compact } from "./prefs.js";
 import { canWrite, changed, editor, feedback, hasOntology, module, moduleTitle, O, S, setState, side,
   V } from "./state.js";
-import { treeRows, VirtualList } from "./tree.js";
+import { countBelow, treeRows, VirtualList } from "./tree.js";
 import { $, h } from "./ui.js";
 
 let switcher = null; // the module switcher (switcher.js), which app.js makes
@@ -178,6 +178,7 @@ function drawTreeRow(r) {
   const cls = [current ? "current" : "", item && changed.has(item.path) ? "changed" : ""].join(" ").trim();
   const name = onto ? O.name(r.v) : V.label(r.v);
   const href = onto ? itemHref(r.v) : `#term=${encodeURIComponent(item.id)}`;
+  const below = r.kids ? countBelow(r.v, (k) => (onto ? O.subclassesOf(k) : V.childrenOf(k)).filter((x) => (onto ? O.items : V.terms).get(x)?.module === module)) : 0;
   const again = r.again ? `Also under another broader ${onto ? "class" : "term"}; its narrower ones are shown at its first place.` : null;
   return h("div", { class: ["ed-row", item?.status === "deprecated" ? "deprecated" : "", r.again ? "again" : ""].join(" ").trim(),
     role: "treeitem", "aria-level": String(r.depth + 1), "aria-expanded": r.kids ? String(r.open) : null, "aria-selected": String(current),
@@ -185,6 +186,7 @@ function drawTreeRow(r) {
   r.kids ? h("button", { class: "twisty", type: "button", tabindex: "-1", "aria-label": r.open ? "Collapse" : "Expand", onclick: () => toggle(r.v) }, r.open ? "▼" : "▶") : null,
   h("a", { href, class: cls || null, title: again || item?.definition || null }, name),
   item?.status === "draft" ? h("span", { class: "draft" }, "draft") : null,
+  below ? h("small", { class: "muted ed-below", title: `${below} below, at every level` }, String(below)) : null,
   feedbackBadge(r.v),
   r.sub ? h("small", { class: "muted" }, ` · ${r.sub}`) : null);
 }

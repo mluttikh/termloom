@@ -3,6 +3,18 @@
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
+## Unreleased
+
+### Added
+
+- **Terms by subject.** The page *Terms* of the website has a second order, *By subject*: each module with its subjects, the largest first, and a bar and a
+  number for how many terms are below. It works without JavaScript, on a phone and on paper.
+
+### Changed
+
+- **The number in a tree counts every level.** In a module's tree on the website, the number beside a term said how many terms are directly below it. It now
+  counts the terms below those too. The tree in the editor has the same number.
+
 ## 0.25.1 (2026-12-31)
 
 A small release: the command line can give a term a code.
