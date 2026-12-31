@@ -26,7 +26,7 @@
 
 {# The two orders of the Terms page, each a page of its own (so without JavaScript, and to link to). #}
 {% macro terms_order(now) %}
-<nav class="map-what" aria-label="Order"><a href="terms.html"{% if now == "az" %} aria-current="true"{% endif %}>A to Z</a><a href="terms-by-subject.html"{% if now == "subject" %} aria-current="true"{% endif %}>By subject</a></nav>
+<nav class="page-order" aria-label="Order"><a href="terms.html"{% if now == "az" %} aria-current="true"{% endif %}>A to Z</a><a href="terms-by-subject.html"{% if now == "subject" %} aria-current="true"{% endif %}>By subject</a></nav>
 {% endmacro %}
 
 {% macro ref_links(refs) -%}

@@ -41,7 +41,7 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
 
 /* Inputs and selects (the editor's too): a clear edge, the card behind them. */
 .input, .ed-input, .ed-form textarea, .ed-form select, .ed-table input, .ed-table textarea, .ed-table select,
-.ed-module select, #ed-search, .search input, .module-filter, .map-tools select, .map-find, .fb-form input,
+.ed-module select, #ed-search, .search input, .module-filter, .fb-form input,
 .fb-form select, .fb-form textarea, .picker-demo input, .ed-chips, .ed-review textarea, .ed-review .ed-reason,
 .ed-pattern-table input, .ed-card-move, .ed-find {
   font: inherit; font-size: var(--text-base); color: var(--ink); background: var(--card);
@@ -73,12 +73,12 @@ code { font-family: var(--font-mono); font-size: 0.85em; }
 /* Chips: values (other names, broader terms), with a remove button in the editor; toggles (aria-pressed)
    for what a picture shows. */
 .chip, .ed-chip { display: inline-block; padding: 2px 10px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--ink); font-size: var(--text-base); }
-.lens-chip, .map-key {
+.lens-chip {
   font: inherit; font-size: var(--text-sm); padding: 2px 10px; border-radius: var(--radius-pill); border: 1px solid var(--line);
   background: var(--card); color: var(--ink); cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease);
 }
-:is(.lens-chip, .map-key):hover { border-color: var(--control-line); }
+.lens-chip:hover { border-color: var(--control-line); }
 
 /* Cards, and the dialogs and panels over the page. */
 .card, .panel, .feedback, .ed-section, .ed-card, .entity .card-top { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); }
@@ -335,29 +335,10 @@ svg.lens a:hover rect, .lens-n.lens-selected rect { stroke-width: 2.5; filter: d
 .lens-key-added { background: var(--good-soft); border-color: var(--good); }
 .lens-key-changed { background: var(--warn-soft); border-color: var(--warn); }
 .lens-key-removed { background: var(--bad-soft); border-color: var(--bad); border-style: dashed; text-decoration: line-through; }
-/* Map: the whole project as an icicle (editor/mapview.js), on map.html and in the editor. */
-.map { margin: 0 0 16px; }
-.map-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 8px; }
-.map-tools select, .map-find { padding: 4px 8px; }
-.map-find { min-width: 220px; }
-.map-legend { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0 0 8px; padding: 0; }
-.map-key { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); padding: 2px 10px 2px 6px; border-radius: var(--radius-pill); }
-.map-key[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.map-swatch { width: 14px; height: 14px; border-radius: var(--radius-sm); border: 2px solid; display: inline-block; }
-.map-crumbs { margin: 0 0 6px; color: var(--muted); }
-.map-crumb { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; }
-.map-crumb:hover { text-decoration: underline; }
-.map-stage { position: relative; height: min(70vh, 640px); min-height: 320px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--card); }
-.map-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.map-text { cursor: pointer; touch-action: none; }
-.map-text:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
-.map-tip { position: absolute; max-width: 280px; padding: 6px 10px; border-radius: var(--radius-md); background: var(--ink); color: var(--card); font-size: var(--text-sm); pointer-events: none; z-index: 2; }
-.map-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.map-detail { margin-top: 10px; }
-.map-detail p { margin: 4px 0; }
-.map-what { display: flex; gap: 6px; margin: 0 0 10px; }
-.map-what a { padding: 3px 12px; border-radius: var(--radius-pill); border: 1px solid var(--line); text-decoration: none; }
-.map-what a[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+/* The two orders of the Terms page */
+.page-order { display: flex; gap: 6px; margin: 0 0 10px; }
+.page-order a { padding: 3px 12px; border-radius: var(--radius-pill); border: 1px solid var(--line); text-decoration: none; }
+.page-order a[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
 .graph-wrap { margin: 0 0 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; }
 svg.graph { width: 100%; height: auto; display: block; font-size: var(--text-diagram); }
 svg.graph .col { fill: var(--muted); font-size: var(--text-diagram-small); }
@@ -550,12 +531,6 @@ ol.definition li { margin-bottom: 0.3em; }
 .view-list { padding-left: 20px; }
 .view-list li { margin: 6px 0; }
 .view-mermaid pre { overflow-x: auto; padding: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md); font-size: var(--text-sm); }
-
-/* The Network (network.html, editor/networkview.js): the Map's tools, legend and stage */
-.net-stage { height: min(75vh, 720px); }
-.net-words { margin-top: 18px; }
-.net-words h2 { font-size: var(--text-md); }
-.net-list { columns: 2 260px; padding-left: 20px; font-size: var(--text-base); }
 
 /* Suggest mode (assets/suggest.js) */
 .sg-dialog { width: min(680px, calc(100vw - 32px)); }

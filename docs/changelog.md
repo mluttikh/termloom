@@ -10,6 +10,17 @@ when they do.
 - **Terms by subject.** The page *Terms* of the website has a second order, *By subject*: each module with its subjects, the largest first, and a bar and a
   number for how many terms are below. It works without JavaScript, on a phone and on paper.
 
+- **Under more than one.** *Find and filter* in the editor finds the terms and classes with more than one broader one, at *Place in the hierarchy*.
+
+### Removed
+
+- **The Map and the Network.** Both showed the whole vocabulary as one picture, on the website and (the Map) in the editor. In a vocabulary of fifty terms or more, most names didn't
+  fit in the Map, and what the Network showed is in lists: *Not linked to other terms* and *No definition yet* on the Workspace. *Terms*, *By subject* takes their place, and their old
+  addresses on the website lead to it. The Connections picture of a term stays.
+
+  `termloom check` gives an error for the setting `site.network` and for a saved view of the Map. `termloom upgrade` repairs both: it takes out the setting, and makes the view a list
+  of the same terms.
+
 ### Changed
 
 - **The number in a tree counts every level.** In a module's tree on the website, the number beside a term said how many terms are directly below it. It now
@@ -2256,7 +2267,7 @@ from PyPI instead of the `main` branch.
   names, and `validate` warns about references to classes it doesn't have (`unknown-external`). See
   [Build on other ontologies](guides/engineers/external.md).
 - **A graph of a module's classes** in the editor: classes, *is a kind of*, relationships and rules,
-  with problems marked. Click a class to open it. See [Use the editor](guides/editor/connections.md#the-map).
+  with problems marked. Click a class to open it. See [Use the editor](guides/editor/connections.md).
 - **Mapping and lookups.** *Map to another vocabulary* lists a module's terms next to similar names
   in an external ontology, to mark as the same, a close or a broader match, and save at once. *Look up*
   on a term's form suggests a definition and a link. Wikidata and Skosmos vocabularies can be searched

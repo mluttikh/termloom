@@ -1,5 +1,4 @@
-// Zooming with the hand, the same in the Connections picture, the Map and the Network (and in the website's
-// bundles of the last two): Ctrl or ⌘ and the wheel, a pinch on a trackpad (browsers send it as Ctrl and the
+// Zooming the Connections picture with the hand: Ctrl or ⌘ and the wheel, a pinch on a trackpad (browsers send it as Ctrl and the
 // wheel; Safari as gesture events) and two fingers on a touch screen. The wheel alone scrolls the page, as
 // everywhere. Buttons always do the same: a pinch needs an alternative with one finger (WCAG 2.5.1).
 

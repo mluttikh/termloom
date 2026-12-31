@@ -20,11 +20,6 @@ entities whose connections are shown too and the kinds of connection hidden (edi
      "connections": {"focus": "https://example.org/def/pallet", "open": ["https://example.org/def/rack"],
                      "hidden": ["related"]}}
 
-or the Map (editor/map.js), of terms or classes, zoomed in at a module (its id) or an entity (its IRI),
-coloured by one of COLOURS::
-
-    {"title": "Shipping, by definition", "map": {"of": "terms", "at": "shipping", "colour": "definition"}}
-
 The website draws them (``views/<name>.html``) and ``termloom check`` says when what they show is gone.
 """
 
@@ -39,11 +34,10 @@ VIEWS_DIR = "views"
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,63}\.json")
 # The facets of the editor's table (facets.js FACETS); a view may only filter on these.
 FACETS = ("kind", "module", "status", "severity", "rule", "definition", "source", "ready", "place", "feedback", "changed", "language")
-KEYS = ("title", "description", "filters", "query", "connections", "map")
-# The Lens's kinds of connection (lens.js RELATIONS) and the Map's colours (map.js MODES).
+KEYS = ("title", "description", "filters", "query", "connections")
+# The Lens's kinds of connection (lens.js RELATIONS).
 RELATIONS = ("broader", "subclass", "subproperty", "type", "related", "term", "property", "rule", "domain", "range",
              "value", "disjoint")
-COLOURS = ("status", "definition", "names", "changed", "structure", "changes")
 
 
 class ViewError(ValueError):
@@ -68,6 +62,8 @@ def check(text: str) -> dict:
         raise ViewError(f"not JSON: {e.msg} (line {e.lineno})") from e
     if not isinstance(view, dict):
         raise ViewError("not a view: expected an object with a title and filters")
+    if "map" in view:
+        raise ViewError("the Map is gone since termloom 0.26: `termloom upgrade` makes this view a list")
     unknown = sorted(set(view) - set(KEYS))
     if unknown:
         raise ViewError(f"unknown key(s): {', '.join(unknown)}")
@@ -77,7 +73,7 @@ def check(text: str) -> dict:
     for k in ("description", "query"):
         if k in view and (not isinstance(view[k], str) or len(view[k]) > 1000):
             raise ViewError(f"{k} must be text")
-    if "connections" in view or "map" in view:
+    if "connections" in view:
         _check_picture(view)
     filters = view.get("filters", {})
     if not isinstance(filters, dict):
@@ -97,37 +93,33 @@ def _texts(x, what: str) -> list:
 
 
 def _check_picture(view: dict) -> None:
-    if "connections" in view and "map" in view:
-        raise ViewError("a view is either a picture of connections or a map, not both")
     if "filters" in view or "query" in view:
-        raise ViewError("a picture or a map has no filters or query")
-    if "connections" in view:
-        c = view["connections"]
-        if not isinstance(c, dict) or not isinstance(c.get("focus"), str) or not c["focus"]:
-            raise ViewError("connections needs a focus: the IRI of the entity the picture is about")
-        unknown = sorted(set(c) - {"focus", "open", "hidden"})
-        if unknown:
-            raise ViewError(f"unknown key(s) in connections: {', '.join(unknown)}")
-        _texts(c.get("open", []), "connections.open")
-        bad = [r for r in _texts(c.get("hidden", []), "connections.hidden") if r not in RELATIONS]
-        if bad:
-            raise ViewError(f"unknown kind of connection '{bad[0]}'; the kinds are: {', '.join(RELATIONS)}")
-    else:
-        m = view["map"]
-        if not isinstance(m, dict) or m.get("of") not in ("terms", "classes"):
-            raise ViewError('map needs "of": "terms" or "classes"')
-        unknown = sorted(set(m) - {"of", "at", "colour"})
-        if unknown:
-            raise ViewError(f"unknown key(s) in map: {', '.join(unknown)}")
-        if "at" in m and (not isinstance(m["at"], str) or not m["at"]):
-            raise ViewError("map.at must be a module's id or an entity's IRI")
-        if "colour" in m and m["colour"] not in COLOURS:
-            raise ViewError(f"unknown colour '{m['colour']}'; the colours are: {', '.join(COLOURS)}")
+        raise ViewError("a picture has no filters or query")
+    c = view["connections"]
+    if not isinstance(c, dict) or not isinstance(c.get("focus"), str) or not c["focus"]:
+        raise ViewError("connections needs a focus: the IRI of the entity the picture is about")
+    unknown = sorted(set(c) - {"focus", "open", "hidden"})
+    if unknown:
+        raise ViewError(f"unknown key(s) in connections: {', '.join(unknown)}")
+    _texts(c.get("open", []), "connections.open")
+    bad = [r for r in _texts(c.get("hidden", []), "connections.hidden") if r not in RELATIONS]
+    if bad:
+        raise ViewError(f"unknown kind of connection '{bad[0]}'; the kinds are: {', '.join(RELATIONS)}")
 
 
-def view_target_problems(view: dict, known, modules: set) -> list[str]:
-    """What a picture or map view shows that is no longer in the project: `known(iri)` says if an entity
-    is, `modules` are the module ids."""
+def without_map(view: dict, modules: set[str]) -> dict:
+    """A view of the Map, which termloom had until 0.25, as one that it has now: the list of the terms or classes it showed,
+    or, when it was zoomed in at one of them, that one's connections."""
+    m = view["map"] if isinstance(view["map"], dict) else {}
+    out = {k: view[k] for k in ("title", "description") if k in view}
+    at = str(m.get("at") or "")
+    if at and at not in modules:
+        return {**out, "connections": {"focus": at}}
+    return {**out, "filters": {"kind": ["class" if m.get("of") == "classes" else "term"], **({"module": [at]} if at else {})}, "query": ""}
+
+
+def view_target_problems(view: dict, known) -> list[str]:
+    """What a picture shows that is no longer in the project: `known(iri)` says if an entity is."""
     out = []
     if "connections" in view:
         c = view["connections"]
@@ -136,10 +128,6 @@ def view_target_problems(view: dict, known, modules: set) -> list[str]:
         gone = [k for k in c.get("open", []) if not k.startswith("group:") and not known(k)]
         if gone:
             out.append(f"it shows the connections of {', '.join(gone)}, not in the project")
-    elif "map" in view and view["map"].get("at"):
-        at = view["map"]["at"]
-        if at not in modules and not known(at):
-            out.append(f"its map is zoomed in at {at}, which is neither a module nor in the project")
     return out
 
 

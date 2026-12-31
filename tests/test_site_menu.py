@@ -24,13 +24,11 @@ def test_the_menu_marks_the_page_you_are_on(config, tmp_path):
     home = (out / "index.html").read_text(encoding="utf-8")
     assert '<ul class="nav-list">' in home and '<details class="nav-menu nav-more js-only" hidden>' in home
     nav = home[home.index('<nav class="site-nav"'):home.index("</nav>")]
-    assert re.findall(r'<a href="([^"]+)"', nav) == ["terms.html", "m/fleet.html", "index.html#modules", "recent.html", "map.html"]
-    assert "The module, with its progress" in nav and "Explore</summary>" in nav
+    assert re.findall(r'<a href="([^"]+)"', nav) == ["terms.html", "m/fleet.html", "index.html#modules", "recent.html"]
+    assert "The module, with its progress" in nav and "Explore</summary>" not in nav  # nothing to explore yet
     assert current(home) == []
     assert current((out / "m" / "fleet.html").read_text(encoding="utf-8")) == ["Fleet"]
     assert current((out / "c" / "truck.html").read_text(encoding="utf-8")) == ["Fleet"]  # a term: its module
-    assert current((out / "map.html").read_text(encoding="utf-8")) == ["Map"]
-    assert '<summary aria-current="page">Explore</summary>' in (out / "map.html").read_text(encoding="utf-8")
     assert current((out / "terms.html").read_text(encoding="utf-8")) == ["Terms"]
     assert current((out / "recent.html").read_text(encoding="utf-8")) == ["Changes"]
     assert "function fit()" in (out / "assets" / "app.js").read_text(encoding="utf-8")

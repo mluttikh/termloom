@@ -117,7 +117,7 @@ test("a page's picture: a long row shows its first five, then one N more box tha
   // Six: all six (a box for one more says less than the term itself).
   const six = setup(Object.fromEntries(Object.entries(extra).slice(0, 5)));
   assert.ok(!lensModel(six.V, six.O, T + "unit", { band: 5 }).nodes.some((n) => n.kind === "group"));
-  // Without band (saved views, the Map): as before, one box past `fold`.
+  // Without band (saved views): as before, one box past `fold`.
   assert.equal(lensModel(V, O, T + "unit").nodes.find((n) => n.kind === "group").name, "21 narrower terms");
 });
 
@@ -379,7 +379,7 @@ test("a small term's page: its siblings beside it, lighter, at most five then N 
   for (let i = 0; i < 8; i++) extra[`vocab/m/k${i}.ttl`] = term(`k${i}`, `skos:prefLabel "Kind ${i}"@en ; skos:broader t:rack`);
   extra["vocab/m/k0a.ttl"] = term("k0a", 'skos:prefLabel "Kind 0a"@en ; skos:broader t:k0');
   const { V, O, href } = setup(extra);
-  // Without context (saved views, the Map's side picture): as before.
+  // Without context (saved views): as before.
   assert.ok(!lensModel(V, O, T + "k1").nodes.some((n) => n.context));
   const m = lensModel(V, O, T + "k1", { context: true });
   const beside = m.nodes.filter((n) => n.context === "sibling");

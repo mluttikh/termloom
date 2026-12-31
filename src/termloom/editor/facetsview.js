@@ -19,7 +19,7 @@ export function drawSavedViews(box, rows) {
   if (!list.length) return box.replaceChildren();
   box.replaceChildren(h("h2", {}, "Saved views"), h("ul", { class: "ed-views" }, list.map(([path, v]) => {
     const kind = viewKind(v);
-    const n = kind === "table" ? filterRows(rows, v.filters, queryOrder(V, O, v.query)).length : kind === "map" ? "map" : "picture";
+    const n = kind === "table" ? filterRows(rows, v.filters, queryOrder(V, O, v.query)).length : "picture";
     return h("li", {}, h("a", { href: `#view=${encodeURIComponent(path)}` }, v.title), h("small", { class: "muted" }, ` · ${n}`),
       v.description ? h("small", { class: "muted" }, ` · ${v.description}`) : null);
   })));

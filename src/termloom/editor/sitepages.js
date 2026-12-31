@@ -7,12 +7,10 @@ import { articleText, indexArticles, renderArticle, renderNote } from "./article
 import { beforeModel, changesBetween } from "./compare.js";
 import { similarNames } from "./duplicates.js";
 import { rank } from "./find.js";
-import { BAND, edgesOf, lensLayout, lensMermaid, lensModel, lensSvgFile } from "./lens.js";
+import { BAND, lensLayout, lensMermaid, lensModel, lensSvgFile } from "./lens.js";
 import { lensFigure } from "./lenspage.js";
 import { fillLive } from "./live.js";
-import { mapData, mapTree } from "./map.js";
 import { Vocabulary } from "./model.js";
-import { networkData, networkGraph, networkLayout } from "./network.js";
 import { Ontology } from "./ontology.js";
 import { entity, entityJson, entityText, nameOf, pageHtml } from "./page.js";
 import { KINDS, sourceBase, sourceByKey, sourceGenre, sourceName } from "./sourcefiles.js";
@@ -42,7 +40,7 @@ export function load({ settings, files, external, urls: pageUrls, site: siteUrl 
   urls = pageUrls;
   site = siteUrl;
   chats = aiChats; // site.ai_chats: the AI chats a page offers to ask about it (needs the site's address)
-  // A website for a proposal: its files as they were (`before`), so Lens and the Map show what it does.
+  // A website for a proposal: its files as they were (`before`), so Lens shows what it does.
   diff = null;
   if (Object.keys(before || {}).length) {
     const was = beforeModel(V, O, before);
@@ -50,25 +48,6 @@ export function load({ settings, files, external, urls: pageUrls, site: siteUrl 
   }
   A = articles ? loadArticles(articles) : null;
   return { unreadable: [...V.files].filter(([, f]) => f.error).map(([path]) => path) };
-}
-
-/** The Map's data: {"map/terms.js": script, "map/classes.js": script (when there are classes)}. Each script
- * calls TermloomMap(tree) (map.js mapData). dates: {key: "2026-12-01"}, when each last changed. */
-export function mapFiles({ dates = {} }) {
-  const out = {};
-  for (const what of ["terms", "classes"]) {
-    if (what === "classes" && !O.classes().length) continue;
-    const data = mapData(mapTree(V, O, { what, dates, ...(diff ? { changes: diff.changes, removed: removedOf(diff) } : {}) }), urls);
-    out[`map/${what}.js`] = `TermloomMap(${JSON.stringify(data)});\n`;
-  }
-  return out;
-}
-
-/** The Network's data (site.network): network/data.js, a script that hands it to the page. */
-export function networkFiles({ dates = {} }) {
-  const graph = networkGraph(V, O, { edgesOf, dates });
-  const data = networkData(graph, networkLayout(graph), urls);
-  return { "network/data.js": `TermloomNetwork(${JSON.stringify(data)});\n` };
 }
 
 /** The website's saved pictures (views/<name>.json with connections): for each {name, title, connections},
@@ -90,11 +69,6 @@ export function pictureFiles({ views }) {
     };
   }
   return out;
-}
-
-/** What a proposal removes: [{key, name, kind}]. */
-function removedOf({ before, changes }) {
-  return [...changes].filter(([, d]) => d === "removed").map(([key]) => ({ key, name: before.O.name(key), kind: before.V.terms.has(key) ? "term" : before.O.items.get(key)?.kind }));
 }
 
 // -- for termloom ai serve (agent.js): the same entities and pages, asked for one at a time ---------------

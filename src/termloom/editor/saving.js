@@ -36,8 +36,6 @@ export async function changesNow() {
 
 /** The official version changesNow compared with last: {V, O}, or null. */
 export const officially = () => beforeCache && beforeCache.was;
-export const removedOf = ({ before, changes }) => [...changes].filter(([, d]) => d === "removed")
-  .map(([key]) => ({ key, name: before.O.name(key), kind: before.V.terms.has(key) ? "term" : before.O.items.get(key)?.kind }));
 
 export async function refreshChanges() {
   if (!B) return;

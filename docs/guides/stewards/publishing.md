@@ -9,19 +9,15 @@ minutes; the workflow's run under **Actions** shows the progress.
 The website has:
 
 - a top bar with the sections: **Terms**, **Modules** (a menu), **Data** and **Articles** (if there are
-  any), **Changes** and **Explore** (a menu with the Map, the Network and Pictures, those the project
-  has), the search box (press `/` or ⌘K) and a button for the theme (as the computer is set, light or
+  any), **Changes** and **Explore** (a menu with Pictures and Sources, when the project
+  has them), the search box (press `/` or ⌘K) and a button for the theme (as the computer is set, light or
   dark);
 - **Terms**: every term, A to Z, with its module and the start of its definition, or *By subject*: the modules and their
   largest subjects first, with a bar and a number for how many terms are below each;
 - **Changes**: the terms, classes, properties and articles changed most recently, by day and by change (in a
   preview, what the proposal changes), and [feeds](#follow-the-changes) to follow them;
 - a home page with the modules, and a page per module with its terms as a tree;
-- a **Map** of every term (and every class) at once, coloured for what needs attention, to zoom into;
-- with `site.network: true` in `ontology.yaml`, the **Network**: every term and class as a dot, linked as
-  they are connected, so that each module forms a cluster, coloured for what needs attention (see
-  [below](#the-network));
-- **Pictures**, when the project has saved pictures or maps ([saved views](../editor/find.md#find-and-filter)):
+- **Pictures**, when the project has saved pictures ([saved views](../editor/find.md#find-and-filter)):
   each picture on a page of its own, with an SVG file to download and the same picture as Mermaid;
 - beside the page of a term, its module's terms as a tree, opened at the term (and beside a class,
   property or individual, the module's classes), and *On this page*, which lists the page's parts and
@@ -150,26 +146,6 @@ comes from `ontology.yaml`, else from the words of the link in a footnote; else 
 counts as the same one only when the words are the same.
 
 Footnotes without a web address come at the end. They may be a source or only a remark: termloom can't tell.
-
-### The Network
-
-The Network shows the health of the whole vocabulary at a glance, which the tree and the pages can't:
-what stands on its own, with no connection to anything else; what has no definition yet; what is still
-a draft; what changed lately; and how the modules hang together. It is not a way to find or read a term
-(the search, the map and the trees are), and it is off unless you turn it on:
-
-```yaml
-site:
-  network: true
-```
-
-It is laid out when the website is built, so that each module becomes a cluster; that takes a few
-seconds for 20,000 terms. What has no link to the main picture is put in rows just under it, under *On
-their own* (or *Not linked to the rest*, when some of it is linked among itself). On the page, drag to move and use Ctrl or ⌘ with the wheel, or − and +, to
-zoom; click a dot to see what it is and what it is connected to, double-click to open its page. With the
-keyboard: Tab to it and press Enter for the most connected one, then Right and Left go through its
-connections one by one and Enter goes to the one said. Under it, *What needs attention, in words* lists
-the ones on their own, without a definition and not approved yet, each linked to its page.
 
 ### Other facts
 

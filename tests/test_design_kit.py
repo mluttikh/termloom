@@ -40,7 +40,7 @@ def test_a_selector_keeps_only_what_the_kit_has():
     kept = design_kit.kept
     assert kept(":is(.btn, .ed-btn).primary:hover:not(:disabled)") == ".btn.primary:hover:not(:disabled)"
     assert kept(":is(.btn.ghost, .ed-btn.link).danger") == ".btn.ghost.danger"
-    assert kept(":is(.lens-chip, .map-key):hover") == "" == kept("#ed-search") == kept(".toolbar button")
+    assert kept(".lens-chip:hover") == "" == kept("#ed-search") == kept(".toolbar button")
     assert kept("a:hover") == "a:hover" and kept("::placeholder") == "::placeholder"
 
 

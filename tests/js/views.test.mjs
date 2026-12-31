@@ -34,17 +34,13 @@ const files = {
 
 const V = new Vocabulary(SETTINGS, files), O = new Ontology(V);
 
-test("a picture and a map are saved views; a table view stays as it was", () => {
+test("a picture is a saved view; a table view stays as it was", () => {
   const pic = viewText({ title: " Pallets ", connections: { focus: T + "pallet", open: [OT + "Pallet"], hidden: ["related", "broader"] }, filters: { status: ["draft"] } });
   assert.deepEqual(JSON.parse(pic), { title: "Pallets", connections: { focus: T + "pallet", open: [OT + "Pallet"], hidden: ["broader", "related"] } });
   assert.ok(pic.endsWith("}\n"));
   const back = readView(pic);
   assert.equal(viewKind(back), "connections");
   assert.deepEqual(back.connections, { focus: T + "pallet", open: [OT + "Pallet"], hidden: ["broader", "related"] });
-  const map = readView(viewText({ title: "Map", map: { of: "classes", at: "m", colour: "definition" } }));
-  assert.equal(viewKind(map), "map");
-  assert.deepEqual(map.map, { of: "classes", at: "m", colour: "definition" });
-  assert.deepEqual(JSON.parse(viewText({ title: "Map", map: { of: "nonsense" } })).map, { of: "terms" });
   const table = readView(viewText({ title: "Drafts", filters: { status: ["draft"] }, query: "x" }));
   assert.equal(viewKind(table), "table");
   assert.deepEqual(table.filters, { status: ["draft"] });

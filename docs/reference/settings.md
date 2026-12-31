@@ -52,7 +52,6 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | --- | --- | --- |
 | `site.url` | `""` | Address of the published website. `termloom github setup` fills it in. |
 | `site.publishing` | `branch` | `branch`: the `gh-pages` branch holds the website and a preview of every pull request. `actions`: GitHub's own Pages deployment, official website only, for organisations whose rules don't let workflows update any branch. |
-| `site.network` | `false` | `true` adds the *Network* to the website: every term and class as a dot, linked as they are connected and grouped by module, coloured for what needs attention. It is laid out when the website is built, which takes a few seconds for a big project. |
 | `site.pack_size` | `8000` | The largest context pack (`packs/&lt;module&gt;.md` on the website, `get_context_pack` in `termloom ai serve`), in bytes. A module that doesn't fit is split: its model in one pack, its terms by branch. |
 | `site.ai_chats` | `[]` | AI chats each page's *Use this page* menu offers to ask about it: `claude`, `chatgpt`. The chat opens with a link to the page's Markdown, so it needs `site.url` and a website the chat can read. Off unless you list them: the reader's question goes to that service. |
 
@@ -195,8 +194,6 @@ site:
   # actions: GitHub's own Pages deployment, official site only, for organisations whose rules
   #          don't allow workflows to update any branch
   publishing: branch
-  # true: the Network page, every term and class as a dot, coloured for what needs attention
-  network: true
   # the largest context pack (packs/<module>.md, get_context_pack) in bytes; a bigger module is split by branch
   pack_size: 10000
 

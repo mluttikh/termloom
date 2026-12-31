@@ -144,9 +144,9 @@ SHOTS = [
 # Pages the check opens; {module} and {term} are filled in.
 CHECK_SITE = ["index.html", "m/{module}.html", "m/{module}/progress.html", "c/{term}.html", "c/{broad}.html",
               "o/TransportMode.html", "o/usesTransportMode.html", "c/last-mile-delivery.html",  # long labels and a long web address
-              "data/logistics-mart.html", "data/logistics-mart/mart.fct_shipment.html", "progress.html", "reviews.html", "map.html", "feedback.html"]
+              "data/logistics-mart.html", "data/logistics-mart/mart.fct_shipment.html", "progress.html", "reviews.html", "terms-by-subject.html", "feedback.html"]
 CHECK_EDITOR = ["#workspace", "#module={module}", "#table={module}", "#board={module}", "#term={term}&edit",
-                "#term={term}&read", "#term={broad}&read", "#map={module}", "#articles={module}", "#articletodo", "#settings",
+                "#term={term}&read", "#term={broad}&read", "#articles={module}", "#articletodo", "#settings",
                 "#newproperty={module}", "#module={module} n", "#term={term}&read /"]  # then a key: n the + New term panel, / the palette
 
 CALLOUTS_JS = """(items) => {

@@ -125,47 +125,14 @@ def test_notes_and_history_are_shown_and_notes_for_editors_are_not(site):
     assert "- History: Called skid in the 2019" in (site / "llms-full.txt").read_text()
 
 
-def test_the_map(site):
-    """map.html, assets/map.js and the map's data: every term (and class) once, linked to its page."""
-    assert "assets/map.js" in (site / "map.html").read_text()
-    assert "__m_mapview" in (site / "assets" / "map.js").read_text()
-    for what, folder in (("terms", "c"), ("classes", "o")):
-        text = (site / "map" / f"{what}.js").read_text()
-        assert text.startswith("TermloomMap(") and text.rstrip().endswith(");")
-        data = json.loads(text[len("TermloomMap("):text.rstrip().rindex(")")])
-        assert data["what"] == what and data["kind"][0] == "p" and data["parent"][0] == -1
-        assert all(p < i for i, p in enumerate(data["parent"]))
-        entities = [i for i, k in enumerate(data["kind"]) if k not in ("p", "m")]
-        pages = {p.name for p in (site / folder).glob("*.html")}
-        if what == "terms":
-            assert len(entities) == len(pages)
-        assert all(data["urls"][i].startswith(folder + "/") and data["urls"][i][len(folder) + 1:] in pages for i in entities)
-        assert set(data["modules"]) <= {m.id for m in load_config(DEMO).modules}
-    # Linked from the menu and from each module page.
-    assert 'href="../map.html"' in (site / "c" / "pallet.html").read_text()
-    assert "map.html#terms&amp;m=shipping" in (site / "m" / "shipping.html").read_text()
+def test_the_old_pages_of_the_map_and_the_network_lead_on(site):
+    for name in ("map.html", "network.html"):
+        page = (site / name).read_text()
+        assert 'url=terms-by-subject.html"' in page and 'name="robots" content="noindex"' in page
+        assert '"terms&m=shipping": "m/shipping.html"' in page and '"classes&m=shipping": "m/shipping.html#classes"' in page
+    assert not (site / "map").exists() and not (site / "network").exists() and not (site / "assets" / "map.js").exists()
+    assert 'id="classes"' in (site / "m" / "shipping.html").read_text() and "map.html" not in (site / "m" / "shipping.html").read_text()
 
-
-def test_the_network(site):
-    """With site.network (the demo has it on): network.html, assets/network.js and network/data.js."""
-    assert "assets/network.js" in (site / "network.html").read_text()
-    bundle = (site / "assets" / "network.js").read_text()
-    assert "__m_networkview" in bundle and len(bundle) < 80_000  # the view only, not the editor's model
-    text = (site / "network" / "data.js").read_text()
-    assert text.startswith("TermloomNetwork(")
-    data = json.loads(text[len("TermloomNetwork("):text.rstrip().rindex(")")])
-    n = len(data["names"])
-    assert len(data["xy"]) == 2 * n and len(data["urls"]) == n and all(u.startswith(("c/", "o/")) for u in data["urls"])
-    assert all(0 <= v < n for v in data["edges"]) and len(data["edges"]) % 2 == 0
-    assert {m["id"] for m in data["modules"]} == {m.id for m in load_config(DEMO).modules}
-    assert 'href="../network.html"' in (site / "c" / "pallet.html").read_text()
-
-
-def test_the_network_is_opt_in(config, tmp_path):
-    out = tmp_path / "site"
-    SiteBuilder(load_project(config), out).build()
-    assert not (out / "network.html").exists() and not (out / "network").exists()
-    assert "network.html" not in (out / "index.html").read_text()
 
 
 def test_the_term_picker_has_its_data_script_and_page(site):

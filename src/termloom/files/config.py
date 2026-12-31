@@ -60,9 +60,6 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("site.publishing", "branch", "`branch`: the `gh-pages` branch holds the website and a preview of every pull "
      "request. `actions`: GitHub's own Pages deployment, official website only, for organisations whose rules "
      "don't let workflows update any branch."),
-    ("site.network", "false", "`true` adds the *Network* to the website: every term and class as a dot, linked as "
-     "they are connected and grouped by module, coloured for what needs attention. It is laid out when the website "
-     "is built, which takes a few seconds for a big project."),
     ("site.pack_size", "8000", "The largest context pack (`packs/<module>.md` on the website, `get_context_pack` in "
      "`termloom ai serve`), in bytes. A module that doesn't fit is split: its model in one pack, its terms by branch."),
     ("site.ai_chats", "[]", "AI chats each page's *Use this page* menu offers to ask about it: `claude`, `chatgpt`. "
@@ -415,7 +412,6 @@ class Config:
     shapes: list[str] = field(default_factory=lambda: ["shapes"])
     site_url: str = ""
     site_publishing: str = "branch"  # branch: gh-pages branch with previews; actions: official site only
-    site_network: bool = False  # the Network on the website (network.html)
     site_pack_size: int = 8000  # bytes: the largest context pack (packs.py); a bigger module is split
     site_ai_chats: list[str] = field(default_factory=list)  # AI chats a page offers to ask about it (outside services: off)
     articles_path: str = "articles"  # folder of the articles (articles.py); "" means no articles
@@ -575,6 +571,8 @@ def iri_problem(iri: str) -> str:
 
 # Settings whose keys are the project's own, and those of a list's entries that SETTINGS describes in one row.
 _FREE = {"prefixes"}
+# Settings that termloom had, and what to do about one that is still there.
+_GONE = {"site.network": "The Network page is gone since termloom 0.26, and so this setting does nothing. `termloom upgrade` takes it out."}
 _ENTRIES = {"lookups.vocabularies[]": ("title", "url", "vocab", "lang")}
 
 
@@ -596,6 +594,9 @@ def unknown_settings(raw: dict) -> list[str]:
             for key, x in value.items():
                 if str(key) in here:
                     look(x, f"{start}{key}")
+                    continue
+                if f"{start}{key}" in _GONE:
+                    out.append(_GONE[f"{start}{key}"])
                     continue
                 name = str(value.get("id") or value.get("name") or value.get("prefix") or "") if at.endswith("[]") else ""
                 where = (f" of {at.removesuffix('[]')}" if at else "") + (f" '{name}'" if name else "")
@@ -755,7 +756,6 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
         shapes=[str(x) for x in raw.get("shapes") or ["shapes"]],
         site_url=str(site.get("url", "")),
         site_publishing=_publishing(site.get("publishing", "branch")),
-        site_network=site.get("network", False) is True,
         site_pack_size=_pack_size(site.get("pack_size", 8000)),
         site_ai_chats=_ai_chats(site.get("ai_chats")),
         articles_path=articles[0],

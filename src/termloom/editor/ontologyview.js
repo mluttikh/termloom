@@ -1,4 +1,4 @@
-// The ontology's screens: a module's classes and properties, their connections and map, and the form of a class,
+// The ontology's screens: a module's classes and properties, their connections, and the form of a class,
 // property or individual.
 
 import { classesOfValue, isUnder, termsUnder, under, valueIndex } from "./values.js";
@@ -10,8 +10,7 @@ import { chips } from "./chips.js";
 import { consequences } from "./consequences.js";
 import { facetDatatype } from "./expressions.js";
 import { checksSection, expressionBox, facetRows, inheritedRules, newRule, unread } from "./expressionview.js";
-import { readView } from "./facets.js";
-import { pictureSaving, saveViewDialog } from "./facetsview.js";
+import { pictureSaving } from "./facetsview.js";
 import { an, TITLES } from "./fields.js";
 import { addHelp } from "./formhelp.js";
 import { assistBox, discard, effectsBox, HOW_MANY, howManyField, itemChanges, liveSummary, markDirty, trackVisits, updateFormState,
@@ -19,10 +18,7 @@ import { assistBox, discard, effectsBox, HOW_MANY, howManyField, itemChanges, li
 import { changedFields, renderInspector, statusMark } from "./inspectorview.js";
 import { kindOf } from "./lens.js";
 import { lensView } from "./lensview.js";
-import { mapTree } from "./map.js";
-import { mapView } from "./mapview.js";
 import { slugify } from "./model.js";
-import { moduleHead } from "./modulehead.js";
 import { addTerm, go, itemHref, pageCtx, pageHash, readLink, renderTree } from "./nav.js";
 import { CHARACTERISTICS, classId, classIndex, KIND_NAMES, propertyId } from "./ontology.js";
 import { PAGE_KINDS } from "./page.js";
@@ -32,13 +28,12 @@ import { askOneValue, thingQuestion } from "./onevalueview.js";
 import { placeHelp } from "./placeview.js";
 import { remember, slowWay } from "./prefs.js";
 import { asText, atTheText, rulesSwitch, rulesTextField } from "./rulesview.js";
-import { changesNow, refreshChanges, removedOf, saveButtons, savedNote, saveFirst,
+import { changesNow, refreshChanges, saveButtons, savedNote, saveFirst,
   saveThen } from "./saving.js";
 import { saveWord } from "./saveword.js";
 import { formTabs, ident, viewWords } from "./secondview.js";
 import { sourceList } from "./sourcelist.js";
-import { B, canWrite, changed, editor, langName, moduleOf, moduleTitle, O, S, setState, SHP, snapshotFiles, V, views,
-  what } from "./state.js";
+import { B, canWrite, changed, editor, langName, moduleTitle, O, S, setState, SHP, snapshotFiles, V, what } from "./state.js";
 import { NS } from "./turtle.js";
 import { classesAbove } from "./twoviews.js";
 import { $, clone, failed, h, notice, plainError, toast } from "./ui.js";
@@ -120,8 +115,7 @@ export function renderOntoWelcome(moduleId) {
     h("div", { class: "ed-actions" },
       canWrite ? h("a", { class: "ed-btn primary", href: `#newclass=${encodeURIComponent(moduleId)}` }, "+ New class") : null,
       canWrite ? h("a", { class: "ed-btn", href: `#newproperty=${encodeURIComponent(moduleId)}` }, "+ New property") : null,
-      canWrite && n ? h("a", { class: "ed-btn", href: `#newindividual=${encodeURIComponent(moduleId)}` }, "+ New individual") : null,
-      n ? h("a", { class: "ed-btn", href: `#map=${encodeURIComponent(moduleId)}&classes` }, "See them on the map") : null)));
+      canWrite && n ? h("a", { class: "ed-btn", href: `#newindividual=${encodeURIComponent(moduleId)}` }, "+ New individual") : null)));
 }
 
 /** A saved view of a Connections picture: its title, what it is for, and the picture as it was saved. */
@@ -138,46 +132,6 @@ export function renderConnectionsView(path, v) {
     v.description ? h("p", { class: "ed-sub" }, v.description) : null,
     lens || h("p", { class: "ed-error" }, known ? "There is nothing connected to show." : `The picture is about ${focus}, which is no longer in the project. Delete the view, or save a new one.`),
     known ? h("p", { class: "small" }, h("a", { href: `#${pageHash(focus)}` }, `Go to the page of ${V.terms.has(focus) ? V.label(focus) : O.name(focus)}`)) : null].filter(Boolean));
-}
-
-/** The Map (map.js, mapview.js): every term, or every class, of the project as an icicle, starting at
- * this module. Selecting one shows its Lens under the map. */
-export async function renderMap(moduleId, what, { at = "", colour = "", view: path = null } = {}) {
-  renderTree();
-  setState({ editor: null });
-  // With changes not yet official, the map opens on what they do (compared with the official version).
-  let compared = null;
-  if (changed.size) {
-    const hash = location.hash;
-    $("#ed-content").replaceChildren(h("h1", {}, "Map"), h("p", { class: "muted" }, "Comparing with the official version…"));
-    compared = await changesNow().catch(() => null);
-    if (location.hash !== hash) return; // gone elsewhere meanwhile
-  }
-  const tree = mapTree(V, O, { what, ...(compared ? { changes: compared.changes, removed: removedOf(compared) } : {}) });
-  const start = Math.max(0, at ? tree.keys.indexOf(at) : tree.keys.findIndex((k, i) => tree.kind[i] === "m" && k === moduleId));
-  const saved = path && views.has(path) ? readView(views.get(path)) : null;
-  // Save as a view: where it is zoomed in, and the colours.
-  const saveBtn = canWrite && B ? h("button", { class: "ed-btn", type: "button", onclick: () => {
-    const st = view.mapState();
-    const key = st.zoomed > 0 ? tree.keys[st.zoomed] : "";
-    saveViewDialog({ map: { of: what, at: key, colour: st.mode } }, { path, title: saved?.title || `The ${what}${key ? ` under ${tree.names[st.zoomed]}` : ""}`, what: "this map, as it is now" });
-  } }, path ? "Update this view…" : "Save as a view…") : null;
-  const hashOf = (i) => pageHash(tree.keys[i]);
-  const view = mapView(tree, {
-    start, noun: what, colour, tools: saveBtn ? [saveBtn] : [],
-    href: (i) => (hashOf(i) ? `#${hashOf(i)}` : null),
-    open: (i) => hashOf(i) && go(hashOf(i)),
-    detail: (i) => lensView(V, O, tree.keys[i], { href: pageCtx().href, go: (k) => go(pageHash(k)), diff: compared ? changesNow : null, ...pictureSaving() }),
-  });
-  const other = what === "terms" ? "classes" : "terms";
-  const hasClasses = O.classes().length > 0;
-  $("#ed-content").replaceChildren(...[
-    saved ? h("p", { class: "small muted" }, "Saved view · ", h("code", {}, path)) : null,
-    !saved && moduleOf(moduleId).id ? moduleHead(moduleId, "map") : h("h1", {}, saved ? saved.title : "Map"),
-    saved?.description ? h("p", { class: "ed-sub" }, saved.description) : null,
-    h("p", { class: "ed-sub" }, `Every ${what === "terms" ? "term" : "class"} of the project: the modules on the left, then their top ones, and so on to the right; the taller a branch, the more is below it. Click one to zoom in, the one on the left to go back; select one to see its connections below. `,
-      hasClasses ? h("a", { href: `#map=${encodeURIComponent(moduleId)}${other === "classes" ? "&classes" : ""}` }, `Show the ${other}`) : null),
-    view].filter(Boolean));
 }
 
 /** What the open form can do (formview.js): save it, draw it again, open it again as it is saved, and its problems. */

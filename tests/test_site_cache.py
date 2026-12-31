@@ -18,8 +18,7 @@ def test_pages_ask_for_this_builds_code(config, tmp_path):
     home = (out / "index.html").read_text(encoding="utf-8")
     for asset in ("style.css", "search.js", "app.js"):
         assert f'assets/{asset}?v={v}"' in home
-    assert f'data-v="{v}"' in home  # for the data the search, map and network load
-    assert f"assets/map.js?v={v}" in (out / "map.html").read_text(encoding="utf-8")
+    assert f'data-v="{v}"' in home  # for the data the search loads
     assert "dataset.v" in (out / "assets" / "search.js").read_text(encoding="utf-8")
     assert f"../assets/style.css?v={v}" in (out / "c" / "truck.html").read_text(encoding="utf-8")
 

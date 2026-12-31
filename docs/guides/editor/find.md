@@ -56,7 +56,7 @@ and in ⌘K. To change it, open it, change the filters, and choose **Update this
 }
 ```
 
-A view can also keep [a picture or the map](connections.md#save-a-picture).
+A view can also keep [a picture](connections.md#save-a-picture).
 
 ## Keyboard shortcuts
 

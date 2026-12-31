@@ -19,7 +19,7 @@ export const FACETS = [
   { key: "definition", title: "Definition", values: ["missing", "present"] },
   { key: "source", title: "Source", values: ["missing", "present"] },
   { key: "ready", title: "Ready for AI", values: ["ready", ...AI_CHECKS.map((c) => c.key)] },
-  { key: "place", title: "Place in the hierarchy", values: ["top", "under", "alone"] },
+  { key: "place", title: "Place in the hierarchy", values: ["top", "under", "several", "alone"] },
   { key: "language", title: "No name in" },
   { key: "feedback", title: "Feedback", values: ["open", "none"] },
   { key: "changed", title: "Your changes", values: ["changed", "unchanged"] },
@@ -32,7 +32,7 @@ export const VALUE_NAMES = {
   severity: { error: "errors", warning: "warnings", info: "suggestions", none: "no problems" },
   definition: { missing: "missing", present: "present" },
   source: { missing: "missing", present: "present" },
-  place: { top: "at the top", under: "under another", alone: "on its own (no broader, no narrower)" },
+  place: { top: "at the top", under: "under another", several: "under more than one", alone: "on its own (no broader, no narrower)" },
   feedback: { open: "open feedback", none: "none" },
   changed: { changed: "changed", unchanged: "unchanged" },
   ready: { ready: "ready", ...Object.fromEntries(AI_CHECKS.map((c) => [c.key, c.gap])) },
@@ -75,7 +75,7 @@ export function facetRows(V, O, { issues = [], feedback = null, changed = new Se
     const kids = (V.children.get(t.iri) || []).length > 0;
     add(t.iri, "term", t.path, t.module, t.labels, {
       name: V.label(t.iri), status: t.status || "", definition: t.definition || "",
-      place: t.broader.length ? "under" : kids ? "top" : "alone",
+      place: t.broader.length ? "under" : kids ? "top" : "alone", several: t.broader.length > 1,
     });
   }
   const subs = O.subclassIndex();
@@ -83,7 +83,7 @@ export function facetRows(V, O, { issues = [], feedback = null, changed = new Se
     const cls = i.kind === "class";
     add(i.iri, i.kind, i.path, i.module, i.labels, {
       name: O.name(i.iri), status: i.status || "", definition: i.kind === "individual" ? null : i.definition || "",
-      place: cls ? (i.parents.length ? "under" : (subs.get(i.iri) || []).length ? "top" : "alone") : null,
+      place: cls ? (i.parents.length ? "under" : (subs.get(i.iri) || []).length ? "top" : "alone") : null, several: cls && i.parents.length > 1,
     });
   }
   return rows;
@@ -96,7 +96,7 @@ export function valuesOf(row, facet) {
     case "language": return row.language;
     case "ready": return row.ready;
     case "definition": return row.definition === null ? [] : [row.definition.trim() ? "present" : "missing"];
-    case "place": return row.place ? [row.place] : [];
+    case "place": return row.place ? (row.several ? [row.place, "several"] : [row.place]) : NONE;
     case "feedback": return [row.feedback ? "open" : "none"];
     case "changed": return [row.changed ? "changed" : "unchanged"];
     case "status": return row.status ? [row.status] : [];
@@ -182,10 +182,6 @@ export function viewText(view) {
     // A picture of connections (Lens): the entity it is about, the ones opened, the kinds of connection hidden.
     const c = view.connections;
     out.connections = { focus: c.focus, ...(c.open?.length ? { open: [...c.open] } : {}), ...(c.hidden?.length ? { hidden: [...c.hidden].sort() } : {}) };
-  } else if (view.map) {
-    // A map: of terms or classes, zoomed in at a module (its id) or an entity (its IRI), coloured by.
-    const m = view.map;
-    out.map = { of: m.of === "classes" ? "classes" : "terms", ...(m.at ? { at: m.at } : {}), ...(m.colour ? { colour: m.colour } : {}) };
   } else {
     out.filters = Object.fromEntries(Object.entries(view.filters || {}).filter(([k, v]) => FACET_KEYS.has(k) && v && v.length));
     out.query = (view.query || "").trim();
@@ -194,7 +190,7 @@ export function viewText(view) {
 }
 
 /** The view in a view file's text, or null if it isn't one. A view is a filter of the table (filters,
- * query), a picture of connections (connections) or a map (map). */
+ * query) or a picture of connections (connections). */
 export function readView(text) {
   try {
     const v = JSON.parse(text);
@@ -204,15 +200,14 @@ export function readView(text) {
     const out = { title: v.title, description: v.description || "", filters, query: v.query || "" };
     const strings = (x) => (Array.isArray(x) ? x.map(String) : []);
     if (v.connections && typeof v.connections.focus === "string") out.connections = { focus: v.connections.focus, open: strings(v.connections.open), hidden: strings(v.connections.hidden) };
-    else if (v.map && typeof v.map === "object") out.map = { of: v.map.of === "classes" ? "classes" : "terms", at: typeof v.map.at === "string" ? v.map.at : "", colour: typeof v.map.colour === "string" ? v.map.colour : "" };
     return out;
   } catch {
     return null;
   }
 }
 
-/** What kind of view: "connections", "map" or "table". */
-export const viewKind = (v) => (v.connections ? "connections" : v.map ? "map" : "table");
+/** What kind of view: "connections" or "table". */
+export const viewKind = (v) => (v.connections ? "connections" : "table");
 
 /** The file name of a new view with this title: views/<slug>.json, not one of `taken`. */
 export function viewPath(title, taken) {

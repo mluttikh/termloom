@@ -1,4 +1,4 @@
-// Diff mode: the project as it was, and what a change did to each entity, for Lens and the Map to show
+// Diff mode: the project as it was, and what a change did to each entity, for Lens to show
 // (added, changed, removed). The editor compares with the official version of the files you changed; a
 // website built for a proposal (termloom build --preview-base) with the version it would change.
 //

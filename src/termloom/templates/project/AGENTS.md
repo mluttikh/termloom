@@ -21,8 +21,8 @@ Configuration is in `ontology.yaml`; the published website is generated from the
 - `questions/<module>.yaml`: competency questions (`- question:` with an optional SPARQL `query`) and
   test cards (`- test: Every Pallet is a Shipping unit`), checked by `termloom check`.
 - `reviews/<name>.yaml`: review campaigns (title, deadline, reviewers, which terms).
-- `views/<name>.json`: saved views, written by the editor: a filter of *Find and filter* (title, filters, query),
-  a Connections picture (`connections`: the IRI it is about, those opened, kinds hidden) or the Map (`map`).
+- `views/<name>.json`: saved views, written by the editor: a filter of *Find and filter* (title, filters, query)
+  or a Connections picture (`connections`: the IRI it is about, those opened, kinds hidden).
 - `guide/<module>.json`: questions of `termloom guide` that people answered with a no, written by the editor. Don't
   propose a subclass, relation or class that is in it.
 - `patterns/<name>.yaml`: pattern forms, to make many similar terms or classes (fields, and the name,

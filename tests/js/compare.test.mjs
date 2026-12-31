@@ -1,4 +1,4 @@
-// Diff mode (compare.js): what a change does, entity by entity, and Lens and the Map showing it.
+// Diff mode (compare.js): what a change does, entity by entity, and Lens showing it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
@@ -6,7 +6,6 @@ import { Ontology } from "../../src/termloom/editor/ontology.js";
 import { beforeModel, changesBetween } from "../../src/termloom/editor/compare.js";
 import { lensModel } from "../../src/termloom/editor/lens.js";
 import { lensFigure } from "../../src/termloom/editor/lenspage.js";
-import { mapTree, mapColours } from "../../src/termloom/editor/map.js";
 import { SETTINGS } from "./fixtures/synthetic.mjs";
 
 const T = SETTINGS.baseIri, OT = SETTINGS.ontologyNs, ID = SETTINGS.individualsNs;
@@ -96,21 +95,4 @@ test("Lens of an entity the change removed", () => {
   const own = m.edges.filter((e) => e.from === OT + "Crate" || e.to === OT + "Crate");
   assert.ok(own.length >= 2 && own.every((e) => e.diff === "removed"), "its own edges are gone with it");
   assert.doesNotMatch(lensFigure(V, O, OT + "Crate", { href: (k) => `#${short(k)}`, before: was, changes }), /href="#Crate"/, "no link to a page that is gone");
-});
-
-test("Map: What changed, and what was removed", () => {
-  const { V, O, was, changes } = change({
-    "vocab/m/rack.ttl": term("rack", 'skos:prefLabel "Shelf rack"@en ; skos:topConceptOf t:m'),
-    "vocab/m/crate-term.ttl": term("crate", 'skos:prefLabel "Crate"@en ; skos:broader t:unit'),
-    "vocab/m/_ontology/Person.ttl": null,
-  });
-  const removed = [...changes].filter(([, d]) => d === "removed").map(([key]) => ({ key, name: was.O.name(key), kind: "class" }));
-  const t = mapTree(V, O, { changes, removed });
-  const { category, counts } = mapColours(t, "changes");
-  assert.equal(category[t.names.indexOf("Crate")], 0);
-  assert.equal(category[t.names.indexOf("Shelf rack")], 1);
-  assert.equal(category[t.names.indexOf("Unit")], 2);
-  assert.deepEqual(counts, [1, 1, t.names.length - 4]);
-  assert.deepEqual(t.removed, [], "a removed class isn't on the map of terms");
-  assert.deepEqual(mapTree(V, O, { what: "classes", changes, removed }).removed, ["Person"]);
 });

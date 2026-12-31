@@ -57,7 +57,7 @@ Not sure? Open a module: [*What to do next*](../../concepts/pipeline.md#what-to-
 
 - [The Workspace](../editor/workspace.md): what needs your attention
 - [Find terms](../editor/find.md): search, filters, saved views and keyboard shortcuts
-- [See how terms are connected](../editor/connections.md): the picture and the map
+- [See how terms are connected](../editor/connections.md): the picture of a term and what is around it
 - [Find your way on the screen](../editor/screen.md): panels, what the form shows, and settings
 
 ## Sign in

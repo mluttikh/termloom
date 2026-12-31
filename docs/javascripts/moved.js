@@ -24,7 +24,7 @@ const MOVED = {
   "delete-a-term": "retire-a-term/#delete-a-term",
   "classes-and-properties": "classes-and-properties/",
   "rules-and-full-definitions": "rules-and-definitions/#rules-and-full-definitions",
-  "the-map": "connections/#the-map",
+  "the-map": "connections/",
   "link-terms-to-other-vocabularies": "link-vocabularies/",
   "ai-drafts": "add-a-term/#ai-drafts",
   "many-terms-at-once": "whole-module/#many-terms-at-once",

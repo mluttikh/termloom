@@ -126,7 +126,7 @@ loads too. Use these classes; a rule elsewhere says only where a thing goes and 
 | Inputs | `<input>`, `<select>`, `<textarea>` in a form, `.input`, `.ed-input`, `.ed-chips` | A clear edge (`--control-line`, 3:1 or more), the card behind |
 | Badges | `.badge` with `.s-approved` and the other statuses, `.added`, `.removed`, `.changed`; `.ed-tag`, `.ed-sev` | A word about a thing; never clickable, so square-ish, without an edge, in sentence case |
 | Counts | `.ed-count`, `.ed-badge` (asks for attention), `.nav-review .count` | A number beside a name |
-| Chips | `.chip`, `.ed-chip` (values); `.lens-chip`, `.map-key` (toggles, with `aria-pressed`) | Values someone added, or what a picture shows |
+| Chips | `.chip`, `.ed-chip` (values); `.lens-chip` (toggles, with `aria-pressed`) | Values someone added, or what a picture shows |
 | Cards and dialogs | `.card`, `.panel`, `.ed-section`, `.ed-card`; `<dialog>` with `.ed-dialog`, `.fb-dialog`, `.ed-palette`, `.ed-panel` | What sits on the page, and what opens over it |
 | Labels | `.label`, `.kind`, `.part-head` | The small name before a value: sentence case, never capitals |
 
@@ -268,7 +268,7 @@ website's templates and a new project's files in `templates/`.
 
 The website is made by `SiteBuilder.build` in `site.py`, a list of named steps. What a page shows about a term, class or
 group is worked out in `site_views.py`, which writes nothing: `termloom ai serve`, the digest and Obsidian's cards use it too. The
-files next to the pages (map, network, search, downloads, `api/`) are in `site_files.py`, and `site_cache.py` says which pages
+files next to the pages (search, downloads, `api/`) are in `site_files.py`, and `site_cache.py` says which pages
 to make again.
 
 Each command of `termloom` has two functions next to each other in `apps/commands/`, in the file of its subject:
@@ -377,19 +377,6 @@ and proposal previews. Add a section to the page in `page.js`, never in a templa
 the editor keep showing the same page. `tests/js/page.test.mjs` tests the page;
 `tests/test_engine.py` checks that V8 and Node.js render the same website.
 
-### Map
-
-`editor/map.js` makes the Map's data without the DOM: `mapTree` (the project, its modules and their
-terms or classes as flat arrays, parents before children; a term with several broader ones goes under
-the first by name, flagged), `mapLayout` (an icicle: depth across, the share of the branch ends down)
-and `mapColours` (a category per node for a colour mode). `termloom build` writes it as
-`map/terms.js` and `map/classes.js` (each calls `TermloomMap(data)`, so the map works from disk), when
-a file changed. `editor/mapview.js` draws it: every segment in one WebGL instanced draw call, moving
-around changes only the camera; names on a 2D canvas over it, only where there is room; a 2D canvas
-alone without WebGL. Measured at 20,000 terms: 120 frames a second (111 with all ten depths on
-screen), 64 with the 2D canvas. `tests/js/map.test.mjs` tests it; its budget in `tests/js/perf.test.mjs`
-is 150 ms (about 40 ms at 20,000 terms).
-
 ### The editor's files
 
 `editor/app.js` starts the editor, signs in, and draws the screen for an address. Each screen is a file of its own, called
@@ -465,25 +452,14 @@ screen readers and keyboards use on the website. `tests/js/lens.test.mjs` tests 
 
 ### Diff mode
 
-`editor/compare.js` is what Lens and the Map show of a change: `beforeModel` makes the project with the
+`editor/compare.js` is what Lens shows of a change: `beforeModel` makes the project with the
 changed files as they were, `changesBetween` says per entity whether it is added, removed or changed
 (what the changed files say about it differs; blank nodes, such as rules, are compared by what they
-say). `lensModel` and `mapTree` take them as options and mark nodes and edges with `diff`. In the
+say). `lensModel` takes them as options and marks nodes and edges with `diff`. In the
 editor, `changesNow` in `saving.js` compares with `B.original` of each changed file; a preview build passes
 `Preview.before` (the changed files at the base revision) to `sitepages.load`. Making the project before
 takes about 370 ms at 20,000 terms and happens once per set of changed files; the rest under 15 ms.
 `tests/js/compare.test.mjs` tests it.
-
-### Network
-
-`editor/network.js` (pure, without imports, so the website's bundle stays small) makes the Network:
-`networkGraph` takes the links from lens.js `edgesOf`, so they are the Connections picture's;
-`networkLayout` is ForceAtlas2 with a Barnes–Hut quadtree, started from a circle of modules with a seeded
-random generator, so a build gives the same picture every time; `networkColours` colours it.
-`editor/networkview.js` draws it with WebGL (one draw call for the links, one for the dots) and names on a
-2D canvas. `site_files.py` `write_network_data` runs it with the map's data, when `site.network` is on.
-`tests/js/network.test.mjs` tests it; its budget in `tests/js/perf.test.mjs` is 4 s at 20,000 terms
-(about 2.4 s).
 
 ### The reasoner
 
@@ -520,10 +496,10 @@ definition with a link to the standard, and a comparison with databases for who 
 
 ### Saved pictures
 
-A saved view (`views/<name>.json`) is a table filter, a picture (`connections`) or a map (`map`):
-`facets.js` `viewText` and `readView` write and read them, `views.py` checks them (its `RELATIONS` and
-`COLOURS` are lens.js's and map.js's; `tests/test_views.py` compares them). The website draws the pictures
-with `sitepages.js` `pictureFiles` (`site_files.py` `write_picture_views`, with the map's data: a changed view
+A saved view (`views/<name>.json`) is a table filter or a picture (`connections`):
+`facets.js` `viewText` and `readView` write and read them, `views.py` checks them (its `RELATIONS`
+are lens.js's; `tests/test_views.py` compares them). The website draws the pictures
+with `sitepages.js` `pictureFiles` (`site_files.py` `write_picture_views`: a changed view
 changes the build's fingerprint, so it builds everything). `lens.js` `lensSvgFile` is the SVG file, with
 a copy of the website's Lens styles (`tests/js/views.test.mjs` checks it is the same), and `lensMermaid`
 the Mermaid text.
@@ -534,7 +510,7 @@ form as it is, by putting the form's file in the model for a moment: see `withPr
 leaves them out of *In short*, as its lists show them, while the form's read-back (`{ all: true }`), the JSON
 and `llms-full.txt` keep them. Every term page has the Connections picture: `lensModel(…, { context: true })` gives a small term (fewer
 than `SMALL` boxes) its siblings, marked `context`, and each term box the number of narrower terms not shown
-(`below`); saved views and the Map's side picture leave `context` off. The definition assistant is `editor/define.js`: plain functions over the model, tested in
+(`below`); saved views leave `context` off. The definition assistant is `editor/define.js`: plain functions over the model, tested in
 `tests/js/define.test.mjs`. `scripts/bench.mjs` and `tests/js/perf.test.mjs` time the page, the preview
 and the assistant at 20,000 terms.
 
@@ -600,10 +576,9 @@ buttons, headings, messages and the guides; `tests/test_words.py` fails when an 
 | Say | Not |
 | --- | --- |
 | Other names (a term's synonyms) | Also called, Synonyms (in headings) |
-| Table view (a module's *Table*, beside *Overview*, *Board* and *Map*) | Table of all terms |
+| Table view (a module's *Table*, beside *Overview* and *Board*) | Table of all terms |
 | Board | Board by status |
 | Match with other vocabularies | Map to another vocabulary |
-| Map (of the terms or of the classes) | Graph of the classes |
 | Suggest a change | Suggest an edit, Propose a change |
 | Ask or comment | Give feedback, Leave feedback |
 | More actions | More…, Other actions |

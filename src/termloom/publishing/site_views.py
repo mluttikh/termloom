@@ -600,7 +600,7 @@ class SiteViews:
             external=external_data(self.cfg), urls=urls,
             site=self.cfg.site_url.rstrip("/") + "/" if self.cfg.site_url else "",
             chats=self.cfg.site_ai_chats,  # asked about a page by its address: only with site.url
-            before=self.preview.before if self.preview else {},  # a proposal: Lens and Map show what it does
+            before=self.preview.before if self.preview else {},  # a proposal: Lens shows what it does
             provenance=self.provenance(),  # what AI drafted, marked while it holds (provenance.py)
             articles=self.articles.engine_payload())  # for the term pages' section and the article pages (article_site.py)
         try:

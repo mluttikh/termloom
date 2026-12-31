@@ -16,7 +16,7 @@ way they will see it later, and lets them react the way they already know.
   changed words marked.
 - Badges in the tree and on term pages, and on a changed term the text before and after.
 - The Connections picture on each page marks what the proposal adds (green), changes (amber) and
-  removes (red, dashed), and the Map opens on *What changed*, with what it removes listed above it.
+  removes (red, dashed).
 - Feedback buttons that lead to the pull request's discussion instead of a new issue, so comments land
   where the change is decided.
 
@@ -24,7 +24,7 @@ way they will see it later, and lets them react the way they already know.
 
 A preview has the pages the proposal may change: those of the terms, classes and properties it changes, of
 what they mention, and the pages that show any of those. It also has everything that isn't about one
-entity, such as the module pages, the search and the Map. Links to all other pages go to the website,
+entity, such as the module pages, the terms by subject and the search. Links to all other pages go to the website,
 where they are the same, so you leave the preview there: go back to return to it.
 
 So a preview stays small, also for a vocabulary of thousands of terms. It has every page when the proposal

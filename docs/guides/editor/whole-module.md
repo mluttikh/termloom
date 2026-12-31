@@ -11,7 +11,6 @@ Don't know where to begin? *What to do next* on the module's page names the most
 - **Overview**: [what to do next](../../concepts/pipeline.md#what-to-do-next), its aim, its guidance, and whether it is ready for data and AI
 - **Table**: a row for each term
 - **Board**: the terms in a column for each status
-- **Map**: the terms or classes as [a picture](connections.md#the-map), from general to specific
 
 At the right, **+ New term** adds a term. **More actions** has the rest, such as *Match with other
 vocabularies*, *Find and replace…*, the spreadsheet, and *New from a pattern* for each

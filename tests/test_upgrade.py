@@ -284,3 +284,22 @@ def test_the_new_names_of_commands_come_with_it(tmp_path, capsys):
     assert ".github/workflows/ours.yml uses old names of commands: layout is now set MODULE --layout." in out
     assert "README.md uses old names of commands: import-csv is now sheet import." in out
     assert owners.read_text().startswith("# Written by `termloom github owners`")
+
+
+def test_what_the_map_and_the_network_left_goes(tmp_path, capsys):
+    root = old(tmp_path / "p")
+    settings = root / "ontology.yaml"
+    text = settings.read_text()
+    before = text.replace("  publishing: branch\n", "  publishing: branch\n  # true: the Network page, every term and class as a dot\n  network: true\n")
+    assert before != text
+    settings.write_text(before)
+    (root / "views").mkdir(exist_ok=True)
+    (root / "views/a.json").write_text('{"title": "Fleet", "description": "Ours", "map": {"of": "classes", "colour": "status"}}\n')
+    (root / "views/b.json").write_text('{"title": "Truck", "map": {"of": "terms", "at": "https://example.org/goods/truck"}}\n')
+    commit(root)
+    assert any("Network page is gone" in x for x in load_config(root).unknown)
+    assert run(root, "--yes") == 0
+    assert "The Map and the Network are gone, so this changes: views/a.json" in capsys.readouterr().out
+    assert settings.read_text() == text and not load_config(root).unknown
+    assert json.loads((root / "views/a.json").read_text()) == {"title": "Fleet", "description": "Ours", "filters": {"kind": ["class"]}, "query": ""}
+    assert json.loads((root / "views/b.json").read_text()) == {"title": "Truck", "connections": {"focus": "https://example.org/goods/truck"}}

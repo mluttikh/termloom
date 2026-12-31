@@ -344,10 +344,9 @@ function drawPage() {
   }
   // the rest needs a module
   if (!S.modules.length && !["signin", "settings", "rules"].some((k) => params[k] !== undefined || hash === k)) return show("start", (x) => x.renderStart(params.start));
-  if (onto || params.term || params.group || params.newgroup || params.new !== undefined || params.noterm || params.table || params.board || params.mapping || params.module || params.map) setSide(onto ? "ontology" : "terms");
+  if (onto || params.term || params.group || params.newgroup || params.new !== undefined || params.noterm || params.table || params.board || params.mapping || params.module) setSide(onto ? "ontology" : "terms");
   if (params.module) setModule(params.module);
   if (params.onto) { setModule(params.onto); return show("ontology", (x) => x.renderOntoWelcome(params.onto)); }
-  if (params.map !== undefined) { if (params.map) setModule(params.map); return show("ontology", (x) => x.renderMap(params.map, params.classes !== undefined ? "classes" : "terms")); }
   if (params.class) {
     const item = O.items.get(S.ontologyNs + params.class) || O.items.get(params.class);
     if (item && item.module) setModule(item.module);
@@ -407,7 +406,6 @@ function drawPage() {
     const v = views.has(params.view) ? readView(views.get(params.view)) : null;
     if (!v) return renderMessage("View not found", `There is no saved view "${params.view}".`);
     if (v.connections) return show("ontology", (x) => x.renderConnectionsView(params.view, v));
-    if (v.map) return show("ontology", (x) => x.renderMap(V.s.modules?.some((m) => m.id === v.map.at) ? v.map.at : "", v.map.of, { at: v.map.at, colour: v.map.colour, view: params.view }));
     return renderFacets({ ...v, view: params.view });
   }
   if (params.pattern !== undefined) return show("pattern", (x) => x.renderPattern(params.pattern, params.in || ""));

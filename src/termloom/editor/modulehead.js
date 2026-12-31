@@ -4,17 +4,17 @@ import { askReplace } from "./bulkview.js";
 import { addTerm, go } from "./nav.js";
 import { moreMenu } from "./parts.js";
 import { downloadSheet } from "./sheetview.js";
-import { canWrite, hasOntology, lastHash, moduleOf, patterns, side } from "./state.js";
+import { canWrite, hasOntology, lastHash, moduleOf, patterns } from "./state.js";
 import { $, h } from "./ui.js";
 
-const MODULE_VIEWS = [["module", "Overview"], ["table", "Table"], ["board", "Board"], ["map", "Map"]];
+const MODULE_VIEWS = [["module", "Overview"], ["table", "Table"], ["board", "Board"]];
 
-/** The head of every view of a module (its overview, table, board and map): its name, a line under it, the
+/** The head of every view of a module (its overview, table and board): its name, a line under it, the
  * views to switch between (just above what they show), + New term and More actions with the rest of what
  * can be done to the module. One place for each, so the sidebar and the pages need no rows of buttons. */
 export function moduleHead(id, view, sub = null) {
   const m = moduleOf(id);
-  const href = (k) => `#${k}=${encodeURIComponent(id)}${k === "map" && side === "ontology" ? "&classes" : ""}`;
+  const href = (k) => `#${k}=${encodeURIComponent(id)}`;
   return h("header", { class: "ed-mod-head" },
     h("h1", {}, m.title || id),
     sub ? h("p", { class: "ed-sub" }, sub) : null,

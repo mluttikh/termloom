@@ -78,14 +78,14 @@ def badge(label: str, score: float | None, minimum: float | None = None) -> str:
             f'<text x="{a / 2}" y="14">{html.escape(label)}</text><text x="{a + b / 2}" y="14">{value}</text></g></svg>\n')
 
 
-NAV_PAGES = {"map.html": "map", "network.html": "network", "views.html": "pictures", "views": "pictures", "sources.html": "sources", "sources": "sources",
+NAV_PAGES = {"views.html": "pictures", "views": "pictures", "sources.html": "sources", "sources": "sources",
              "data": "data", "reviews.html": "reviews", "r": "reviews", "terms.html": "terms", "terms-by-subject.html": "terms", "recent.html": "changes",
              "changes.html": "changes", "check-articles.html": "articles"}
 
 
 def nav_current(target: str, ctx: dict) -> str:
     """The menu item of the page at `target` (marked in the menu): "m:<module>" for a module's pages and its
-    terms', or a page's key (map, network, pictures, data, reviews), or ""."""
+    terms', or a page's key (pictures, data, reviews), or ""."""
     if target.startswith("m/"):  # m/<id>.html, and m/<id>/progress.html
         return "m:" + target[2:].split("/")[0].removesuffix(".html")
     if target.startswith("a/"):  # the articles and their index

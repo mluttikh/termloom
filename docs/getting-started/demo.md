@@ -35,14 +35,11 @@ Things to try:
   `vocab/shipping/shipment.ttl`.
 - Remove the definition from a term and run `termloom check`.
 - Run `termloom edit picking`, change the definition, and see the file change with `git diff`.
-- In the editor, click **Map** and colour it by *Status*: the drafts stand out. Click *Shipping unit*
-  to zoom in.
+- On the website, open **Terms** and choose **By subject**: you see what the vocabulary is about, and how much of each.
 - In the editor, open *Shipment* and look at **Connections**: select *Delivery* and click **Show its
   connections**, then try the arrow keys.
-- On the website, open **Network** (the demo has `site.network: true`): click *Shipment* and see what
-  it is connected to, then colour it by *Module*.
 - On the website, open **Pictures**: *Pallets and where they are stored* is a saved picture
-  (`views/pallets-and-where-they-are-stored.json`), and *Warehousing, by status* a saved map.
+  (`views/pallets-and-where-they-are-stored.json`). In the editor, *Warehousing, by status* is a saved list.
 - Open `questions/shipping.yaml`: its test cards, such as *No Pallet is a Container*, are checked on
   every change. Add `- test: Every Pallet is a Container` and run `termloom check`: it contradicts
   the ontology, and the website's *Shipping* page says why.

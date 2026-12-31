@@ -257,11 +257,11 @@ def test_the_review_room_is_a_list_beside_a_detail():
 
 
 def test_every_view_of_a_module_has_its_head():
-    """A module's overview, table, board and map share one head: the views to switch between, + New term and
+    """A module's overview, table and board share one head: the views to switch between, + New term and
     More actions, which has Import a spreadsheet (found without the palette); no rows of buttons besides."""
-    for name, view in (("renderModule", '"module"'), ("renderTable", '"table"'), ("renderBoard", '"board"'), ("renderMap", '"map"')):
+    for name, view in (("renderModule", '"module"'), ("renderTable", '"table"'), ("renderBoard", '"board"')):
         assert "moduleHead(" in body(name) and view in body(name), name
-    assert '"Overview"], ["table", "Table"], ["board", "Board"], ["map", "Map"]' in APP
+    assert '"Overview"], ["table", "Table"], ["board", "Board"]]' in APP
     actions = body("moduleActions")
     for label in ("Match with other vocabularies", "Find and replace…", "Download for Excel", "Import a spreadsheet…", "New from a pattern"):
         assert label in actions, label

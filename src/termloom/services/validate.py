@@ -253,19 +253,18 @@ def _pattern_checks(project: LoadedProject, issues: list) -> None:
 
 # -- saved views ------------------------------------------------------------------
 def _view_checks(project: LoadedProject, issues: list) -> None:
-    """A view file that can't be read is an error; a picture or map of what is no longer in the project
+    """A view file that can't be read is an error; a picture of what is no longer in the project
     (renamed, deleted) a warning: the view would show nothing."""
     from ..files.views import ViewError, check, read_views, view_target_problems
 
     cfg = project.config
-    modules = {m.id for m in cfg.modules}
     for path, text in read_views(cfg).items():
         try:
             view = check(text)
         except ViewError as e:
             issues.append(Issue(ERROR, "view", f"The saved view can't be read: {e}.", "", path))
             continue
-        for problem in view_target_problems(view, lambda iri: project.file_of(URIRef(iri)) is not None, modules):
+        for problem in view_target_problems(view, lambda iri: project.file_of(URIRef(iri)) is not None):
             issues.append(Issue(WARNING, "view-target", f'The saved view "{view["title"]}": {problem}. Save it again, '
                                 "or delete it.", "", path))
 

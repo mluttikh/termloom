@@ -1,7 +1,6 @@
 // How fast is the editor's model on big projects? Prints a table of timings for synthetic projects of
 // several sizes (tests/js/fixtures/synthetic.mjs): starting, checking a form while typing, saving, opening,
-// searching, drawing a Lens and
-// opening the Map. The same operations have budgets in tests/js/perf.test.mjs.
+// searching and drawing a Lens. The same operations have budgets in tests/js/perf.test.mjs.
 //
 //   node --expose-gc scripts/bench.mjs              # small, medium, large
 //   node --expose-gc scripts/bench.mjs huge         # one size
@@ -13,12 +12,9 @@ import { definitionHelp } from "../src/termloom/editor/define.js";
 import { similarNames } from "../src/termloom/editor/duplicates.js";
 import { readPattern, fillPattern } from "../src/termloom/editor/patterns.js";
 import { pickerIndex, pickerFind } from "../src/termloom/editor/picker.js";
-import { edgesOf } from "../src/termloom/editor/lens.js";
 import { lensFigure } from "../src/termloom/editor/lenspage.js";
-import { networkGraph, networkLayout } from "../src/termloom/editor/network.js";
 import { consequences } from "../src/termloom/editor/consequences.js";
 import { Reasoner } from "../src/termloom/editor/el.js";
-import { mapTree, mapLayout, mapColours } from "../src/termloom/editor/map.js";
 import { search as agentSearch, neighbours } from "../src/termloom/editor/agent.js";
 import { Project, Facts } from "../src/termloom/editor/checks.js";
 import { aiReadiness } from "../src/termloom/editor/aiready.js";
@@ -126,10 +122,6 @@ export function measure([terms, classes, properties]) {
   // the first search (with a typo, so the slow tiers run), then a search per key typed.
   // Lens: the Connections picture of a class (with its rules), of a term, and of a top class (many below it).
   out.lens = ms((i) => { lensFigure(V, O, ONS + "C42", ctx); lensFigure(V, O, SETTINGS.baseIri + `t${42 + i}`, ctx); lensFigure(V, O, ONS + "C0", ctx); });
-  // Map: every term as an icicle (the tree, its layout and a colour mode), as the Map opens.
-  out.map = ms(() => { const t = mapTree(V, O); mapLayout(t); mapColours(t, "status"); });
-  // The Network (site.network): every term and class, its links and its layout, once, as the build does.
-  out.network = ms(() => networkLayout(networkGraph(V, O, { edgesOf })), 1);
   if (globalThis.gc) { globalThis.gc(); out.heapMB = process.memoryUsage().heapUsed / 1e6; }
   // The term picker runs on other sites, without the editor's model: after the model's memory is measured.
   Object.assign(out, benchPicker(V));

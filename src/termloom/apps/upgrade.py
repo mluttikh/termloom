@@ -18,7 +18,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import __version__
-from ..files.config import Config
+from ..files.config import CONFIG_FILE, Config
+from ..files.views import canonical, read_views, without_map
 from .renamed import by_hand, renamed
 from .scaffold import DEFAULT_SPEC, PARTS, TEMPLATE_DIR, part_of, template_values, templates
 
@@ -31,6 +32,9 @@ _PLACEHOLDER = re.compile(r"__[A-Z_]+__")
 # "~=0.12" and Git addresses move by themselves.
 _PIN = re.compile(r"\btermloom(?:(?P<up>~=)(\d+)\.(\d+)\.\d+|==(\d+)\.(\d+)(?P<patch>\.(?:\d+|\*))?)(?![\w.*])")
 
+# site.network in ontology.yaml, with the comment that termloom wrote above it.
+_NETWORK = re.compile(r"(?m)(^site:[^\n]*\n(?:[ \t#][^\n]*\n|\n)*?)(?:[ \t]+# true: the Network page,[^\n]*\n)?[ \t]+network:[^\n]*(?:\n|\Z)")
+
 
 class UpgradeError(Exception):
     """Why the project can't be upgraded now, in words for people."""
@@ -38,7 +42,8 @@ class UpgradeError(Exception):
 
 @dataclass
 class Change:
-    """A file to write: `kind` is "version" (only what it installs), "renewed", "added" or "owners"."""
+    """A file to write: `kind` is "version" (only what it installs), "renewed", "added", "owners" or "gone"
+    (what the project still says about a part that termloom no longer has)."""
 
     name: str
     path: Path
@@ -216,6 +221,7 @@ def plan(cfg: Config, add: Collection[str] = ()) -> Plan:
         if name not in current and _now(text) != text:
             out.changes.append(Change(name, workflows[name], text, _now(text), "version" if _now(text) == _repin(text) else "renewed"))
     _owners(cfg, out)
+    _gone(cfg, out)
     out.spec = spec
     return out
 
@@ -228,6 +234,22 @@ def _owners(cfg: Config, out: Plan) -> None:
     want = codeowners(cfg, text or "")
     if text and text != want and SIGN in text.splitlines()[0]:  # termloom wrote it
         out.changes.append(Change(CODEOWNERS, path, text, want, "owners"))
+
+
+def _gone(cfg: Config, out: Plan) -> None:
+    """The Map and the Network, which termloom had until 0.25: the setting site.network goes, and a saved map becomes a list."""
+    path = cfg.root / CONFIG_FILE
+    text = _read(path) or ""
+    after = _NETWORK.sub(r"\1", text)
+    if after != text:
+        out.changes.append(Change(CONFIG_FILE, path, text, after, "gone"))
+    for name, view in read_views(cfg).items():
+        try:
+            data = json.loads(view)
+        except ValueError:
+            continue
+        if isinstance(data, dict) and "map" in data:
+            out.changes.append(Change(name, cfg.root / name, view, canonical(without_map(data, {m.id for m in cfg.modules})), "gone"))
 
 
 def left_to_do(cfg: Config, out: Plan) -> list[str]:
@@ -283,7 +305,7 @@ def render(p: Plan) -> str:
         if body:
             lines.extend([title, *(f"  {x}" if x else "" for x in body), ""])
 
-    by_kind = {k: [c for c in p.changes if c.kind == k] for k in ("version", "renewed", "added", "owners")}
+    by_kind = {k: [c for c in p.changes if c.kind == k] for k in ("version", "renewed", "added", "owners", "gone")}
     moves: dict[tuple[str, ...], list[str]] = {}  # the same lines in several workflows are said once
     for c in by_kind["version"]:
         moves.setdefault(tuple(x for x in c.diff() if not x.startswith(("@@", " "))), []).append(c.name)
@@ -294,6 +316,8 @@ def render(p: Plan) -> str:
     part("Added:", [c.name for c in by_kind["added"]])
     for c in by_kind["owners"]:
         part(f"Made again from the stewards in ontology.yaml: {c.name}", c.diff())
+    for c in by_kind["gone"]:
+        part(f"The Map and the Network are gone, so this changes: {c.name}", c.diff())
     for name, news in p.kept.items():
         part(f"Left as it is, because it was changed here: {name}", ["New in termloom's version, to copy if you want it:", *news] if news else
              ["termloom has nothing new for it."])

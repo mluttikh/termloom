@@ -63,25 +63,8 @@
   "TS2339 lang": 1,
   "TS2554": 5
  },
- "mapview.js": {
-  "TS2339 match": 1,
-  "TS2339 slice": 1,
-  "TS2339 startsWith": 1,
-  "TS2362": 1,
-  "TS2363": 1,
-  "TS2554": 3
- },
  "model.js": {
   "TS2339 _known": 1
- },
- "network.js": {
-  "TS2339 edgesOf": 1
- },
- "networkview.js": {
-  "TS2339 match": 1,
-  "TS2339 slice": 1,
-  "TS2339 startsWith": 1,
-  "TS2554": 6
  },
  "ontologyview.js": {
   "TS2345": 3
@@ -128,8 +111,7 @@
  "sitepages.js": {
   "TS2339 page": 1,
   "TS2339 text": 1,
-  "TS2339 updated": 1,
-  "TS2353": 1
+  "TS2339 updated": 1
  },
  "sitesearch.js": {
   "TS2362": 1,

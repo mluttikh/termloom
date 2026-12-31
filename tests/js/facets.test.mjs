@@ -39,6 +39,14 @@ test("every term, class and property is a row with its facets", () => {
   assert.equal(rows.find((r) => r.kind === "class").place, "alone");
 });
 
+test("what is under more than one broader one can be found", () => {
+  const V = new Vocabulary(SETTINGS, { ...files, "vocab/m/rack.ttl": term("rack", 'skos:prefLabel "Rack"@en ; skos:broader t:unit, t:pallet') });
+  const rows = facetRows(V, new Ontology(V));
+  assert.deepEqual(names(filterRows(rows, { place: ["several"] })), ["Rack"]);
+  assert.deepEqual(names(filterRows(rows, { place: ["under"] })), ["Lonely", "Pallet", "Rack"]);
+  assert.equal(facetCounts(rows).place.get("several"), 1);
+});
+
 test("filters: any value within a facet, every facet together", () => {
   const { rows } = setup();
   assert.deepEqual(names(filterRows(rows, { definition: ["missing"] })), ["Pallet", "Unit"]);

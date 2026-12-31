@@ -32,15 +32,11 @@ from .feed import write_feeds
 from .preview import Preview
 from .site_cache import RECORD, affected, build_state, load_record, remove_pages, save_record
 from .site_files import (
-    picture_href,
     write_ai_readiness,
     write_downloads,
     write_improve_script,
     write_machine_files,
-    write_map_data,
-    write_map_page,
-    write_network_data,
-    write_network_page,
+    write_old_pages,
     write_packs,
     write_picker,
     write_picture_views,
@@ -55,8 +51,8 @@ from .site_views import WHAT, ConceptView, GroupView, OntoView, SiteViews
 
 
 def picture_views(cfg) -> list[dict]:
-    """The saved views that are pictures (of connections, or a map), for the website: [{name, title,
-    description, connections or map}], by title. Table views are the editor's; unreadable files are left
+    """The saved views that are pictures (of connections), for the website: [{name, title,
+    description, connections}], by title. Table views are the editor's; unreadable files are left
     out (termloom check says why)."""
     from ..files.views import ViewError, check, read_views
 
@@ -66,7 +62,7 @@ def picture_views(cfg) -> list[dict]:
             view = check(text)
         except ViewError:
             continue
-        if "connections" in view or "map" in view:
+        if "connections" in view:
             out.append({"name": path.split("/")[-1][:-len(".json")], **view})
     return sorted(out, key=lambda v: v["title"].lower())
 
@@ -399,7 +395,7 @@ class SiteBuilder(SiteViews):
     def _entity_pages(self, c: Content, record: dict | None) -> Made:
         """The page of every term, class, property, individual and group (or, building on the last build, of those that
         may have changed), and next to it the same for machines: <page>.json, .ttl, .jsonld and .md. With them, from the
-        same engine: the article pages, and the data of the map, the network and the saved pictures."""
+        same engine: the article pages, and the saved pictures."""
         state = build_state(self, c.items)
         todo = c.items if record is None else {k: c.items[k] for k in affected(self, record, state, c.items)}
         if record is not None:
@@ -410,20 +406,16 @@ class SiteBuilder(SiteViews):
 
         made = Made(state, kept("texts"), kept("deps"), kept("packdata"))
         self.rendered = 0
-        # The map's data is made again when a file changed (or it isn't there yet), with the pages.
-        new_map = record is None or state["files"] != record.get("files") or not (self.out / "map").is_dir()
-        with self.pages_engine(c.items, needed=bool(todo) or new_map or bool(self.articles)) as pages:
+        changed = record is None or state["files"] != record.get("files")
+        with self.pages_engine(c.items, needed=bool(todo) or changed or bool(self.articles)) as pages:
             for key, v, page in self.entity_pages(todo, pages):
                 self._entity_page(key, v, page)
                 self.rendered += 1
                 if page:
                     made.texts[str(key)], made.deps[str(key)] = page["text"], page["deps"]
                     made.packdata[str(key)] = essentials(json.loads(page["json"]))
-            if new_map:  # with the map: the saved pictures (a view changing builds it all, see site_cache.fingerprint)
-                write_map_data(self, pages, c.items)
+            if changed:  # the saved pictures (a view changing builds it all, see site_cache.fingerprint)
                 write_picture_views(self, pages, c.items)
-                if self.cfg.site_network:
-                    write_network_data(self, pages, c.items)
             if pages and self.has_sources:
                 write_sources(self, pages)
             self.articles.write(self, pages)  # every article page: they show the names and definitions of terms
@@ -452,8 +444,8 @@ class SiteBuilder(SiteViews):
             stem.with_suffix(".md").write_text(words[1:] if words.startswith("## ") else words, encoding="utf-8")
 
     def _pages_with_scripts(self, c: Content) -> None:
-        """The map, the network, the saved pictures and the term picker, and the scripts that term pages load."""
-        write_map_page(self)
+        """The saved pictures and the term picker, and the scripts that term pages load."""
+        write_old_pages(self)
         write_trees(self, c.views, c.onto)
         write_suggest_script(self)
         if self.articles:
@@ -462,10 +454,8 @@ class SiteBuilder(SiteViews):
         c.picker = write_picker(self, c.views)
         self.render("picker.html", "picker.html", modules=self.cfg.modules, groups=sorted(c.groups.values(), key=lambda v: v.label.casefold()),
                     site_url=(self.cfg.site_url.rstrip("/") + "/") if self.cfg.site_url else "https://<this website>/")
-        if self.cfg.site_network:
-            write_network_page(self)
         if self.pictures:
-            self.render("views.html", "views.html", pictures=[{**v, "href": picture_href(self, v, c.items)} for v in self.pictures])
+            self.render("views.html", "views.html", pictures=self.pictures)
 
     def _words(self, c: Content, made: Made) -> None:
         """llms-full.txt: every page in words."""

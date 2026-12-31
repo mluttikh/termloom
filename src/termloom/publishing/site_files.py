@@ -1,4 +1,4 @@
-"""The website's files next to its pages: the map, the network, the saved pictures, the search, the term picker, the
+"""The website's files next to its pages: the saved pictures, the search, the term picker, the
 downloads, and what programs and language models read (api/, packs/, llms.txt). Each function takes the site, or only its
 views when that is enough."""
 
@@ -11,7 +11,6 @@ import re
 import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING
-from urllib.parse import quote
 
 from markupsafe import Markup
 from rdflib import Graph, Literal, URIRef
@@ -23,7 +22,7 @@ from ..files.project import is_tombstone, status_of
 from ..files.turtle import serialize, to_jsonld
 from ..model.codes import codes_of
 from ..services.packs import essentials
-from .site_html import badge
+from .site_html import badge, sends_on
 
 if TYPE_CHECKING:
     from .site import SiteBuilder
@@ -116,45 +115,6 @@ def write_ai_readiness(site: SiteBuilder, ai: dict) -> None:
     (site.out / "badges" / "ai-ready.svg").write_text(badge("ready for AI", ai["score"], low), encoding="utf-8")
 
 
-def write_map_data(site: SiteBuilder, pages, items: dict) -> None:
-    """The Map's data (editor/map.js, through sitepages.js): map/terms.js and map/classes.js, each a script
-    that hands its tree to the page, so the map also works on a site opened from disk."""
-    dates = {}
-    for key, v in items.items():
-        changes = site.history.get(v.file) if v.file else None
-        if changes:
-            dates[str(key)] = changes[0].date[:10]
-    shutil.rmtree(site.out / "map", ignore_errors=True)
-    for path, text in pages.call("mapFiles", {"dates": dates}).items():
-        target = site.out / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
-
-
-def write_network_data(site: SiteBuilder, pages, items: dict) -> None:
-    """The Network's data (editor/network.js: its dots, links and layout): network/data.js."""
-    dates = {}
-    for key, v in items.items():
-        changes = site.history.get(v.file) if v.file else None
-        if changes:
-            dates[str(key)] = changes[0].date[:10]
-    shutil.rmtree(site.out / "network", ignore_errors=True)
-    for path, text in pages.call("networkFiles", {"dates": dates}).items():
-        target = site.out / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
-
-
-def write_network_page(site: SiteBuilder) -> None:
-    """network.html and assets/network.js (editor/networkview.js and the page's loader)."""
-    from ..model import engine
-
-    loader = (PACKAGE / "templates" / "site" / "network" / "loader.js").read_text(encoding="utf-8")
-    (site.out / "assets" / "network.js").write_text(
-        f"(function () {{\n{engine.bundle('networkview')}\n{loader}}})();\n", encoding="utf-8")
-    site.render("network.html", "network.html")
-
-
 def write_picture_views(site: SiteBuilder, pages, items: dict) -> None:
     """A page for each saved picture of connections (views/<name>.html), with the picture as an SVG file
     of its own and as Mermaid text."""
@@ -171,22 +131,6 @@ def write_picture_views(site: SiteBuilder, pages, items: dict) -> None:
                     figure=Markup(f["figure"]) if f else None, focus_url=focus.url if focus else "")
         if f:
             (site.out / "views" / f"{v['name']}.svg").write_text(f["svg"], encoding="utf-8")
-
-
-def picture_href(site: SiteBuilder, view: dict, items: dict) -> str:
-    """Where a saved view is on the website, from the site's root: its page, or the map as it was saved."""
-    if "connections" in view:
-        return f"views/{view['name']}.html"
-    m = view["map"]
-    parts = [m["of"]]
-    at = m.get("at", "")
-    if at in {x.id for x in site.cfg.modules}:
-        parts.append(f"m={quote(at)}")
-    elif at and URIRef(at) in items:
-        parts.append(f"at={quote(items[URIRef(at)].url)}")
-    if m.get("colour"):
-        parts.append(f"colour={m['colour']}")
-    return "map.html#" + "&".join(parts)
 
 
 def write_suggest_script(site: SiteBuilder) -> None:
@@ -343,14 +287,13 @@ def write_picker(site: SiteBuilder, views: dict) -> dict:
     return paths
 
 
-def write_map_page(site: SiteBuilder) -> None:
-    """map.html and assets/map.js (editor/mapview.js and the page's loader)."""
-    from ..model import engine
-
-    loader = (PACKAGE / "templates" / "site" / "map" / "loader.js").read_text(encoding="utf-8")
-    (site.out / "assets" / "map.js").write_text(f"(function () {{\n{engine.bundle('mapview')}\n{loader}}})();\n",
-                                               encoding="utf-8")
-    site.render("map.html", "map.html", has_classes=(site.out / "map" / "classes.js").exists())
+def write_old_pages(site: SiteBuilder) -> None:
+    """map.html and network.html, two pictures of the whole vocabulary that termloom had until 0.25: they lead to the terms
+    by subject, or to the module's page that the map was opened at. For links in documents and chats."""
+    places = {f"{what}&m={m.id}": f"m/{m.id}.html{at}" for m in site.cfg.modules for what, at in (("terms", ""), ("classes", "#classes"))}
+    said = 'This page is gone. <a href="terms-by-subject.html">All terms, by subject</a>'
+    for name in ("map.html", "network.html"):
+        (site.out / name).write_text(sends_on(site.cfg.default_language, "terms-by-subject.html", said, places=places), encoding="utf-8")
 
 
 def write_machine_files(site: SiteBuilder, modules: list[dict], views: dict, onto: dict, downloads: list[dict],

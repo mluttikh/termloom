@@ -102,7 +102,7 @@ def check_links(preview: Path, site: Path) -> None:
         for href in re.findall(r'\s(?:href|src)="([^"#?:]+)[^":]*"', f.read_text(encoding="utf-8")):
             assert there(posixpath.join(where, href)), (f.name, href)
             seen += 1
-    for f in [*preview.glob("m/*.js"), *preview.glob("map/*.js"), *preview.glob("search/**/*.js"), *preview.glob("network/*.js")]:
+    for f in [*preview.glob("m/*.js"), *preview.glob("search/**/*.js")]:
         for path in re.findall(r'"((?:\.\./)*[coig]/[^"]+\.html)"', f.read_text(encoding="utf-8")):
             assert there(root + path), (f.name, path)
             seen += 1
