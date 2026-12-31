@@ -7,4 +7,6 @@ _site/
 .DS_Store
 
 /site/
+/site-next/
+/zensical-next.toml
 bench/results/

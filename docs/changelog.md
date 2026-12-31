@@ -23,6 +23,9 @@ when they do.
 - **Documentation with an easier way in.** The first page shows what termloom is, how to install it and what it looks like. *Is termloom for you?* says when another tool is the
   better choice. The guides are sorted by what you want to do instead of by role; their addresses are the same, and each says who it is for. The search skips this changelog.
 
+- **Documentation of the version you have.** From 0.26.0 on, the documentation website is about the last release. What is new on `main` is below
+  [`/next/`](https://mluttikh.github.io/termloom/next/), and says so.
+
 ### Removed
 
 - **The Map and the Network.** Both showed the whole vocabulary as one picture, on the website and (the Map) in the editor. In a vocabulary of fifty terms or more, most names didn't

@@ -31,6 +31,11 @@ uv run --group docs zensical serve            # http://localhost:8000, reloads o
 uv run --group docs zensical build --strict   # as CI does: warnings fail the build
 ```
 
+People install the last release, so the website's normal address is about that one, from its version tag. The pages of `main` are below
+[`/next/`](https://mluttikh.github.io/termloom/next/), with a line at the top that says so. `scripts/docs_site.py` puts the two together, after every merge and after
+every release. (This starts with 0.26.0. Until then, the normal address follows `main`.) Must a correction not wait for the next release? Make it on `main`,
+and also on a branch `docs-0.26.0` that starts at the tag. Then start the workflow **Docs** by hand.
+
 A guide is about one task. Put it in `zensical.toml` and in `docs/guides/index.md`, in the group of that task and not of a role, and begin
 it with a line in italics that says who it is for and where they do it; `tests/test_docs.py` checks this. The changelog and the pages about
 contributing stay out of the search (`search: exclude` at their top).
@@ -625,7 +630,8 @@ Then, for each release:
 3. tag the merge and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
 
 The workflow checks that the tag matches the version and that the changelog has it, runs the tests,
-builds, and publishes on PyPI once the environment `pypi` is approved. Then it makes the GitHub release.
+builds, and publishes on PyPI once the environment `pypi` is approved. Then it makes the GitHub release,
+and the documentation website changes to the new version.
 Its notes come from the changelog (`scripts/release_notes.py`): the paragraphs under the version's
 heading, the names of what it adds and changes, and links. So write a short summary under the heading;
 it is what people read on GitHub. To check the notes first: `python scripts/release_notes.py 0.25.0`. A project's

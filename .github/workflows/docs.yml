@@ -2,12 +2,17 @@ name: Docs
 
 # Builds the documentation site (https://mluttikh.github.io/termloom/) with Zensical on every pull
 # request, and publishes it from main. --strict fails the build on broken links and anchors.
+# The normal address has the last release, /next/ the files on main (scripts/docs_site.py). So it also runs
+# after a release is on PyPI. For a correction on the release's branch (docs-0.26.0), start it by hand.
 
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_run:
+    workflows: [Publish to PyPI]
+    types: [completed]
 
 permissions:
   contents: read
@@ -18,15 +23,25 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the version tags
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --group docs
       - name: Check the generated reference pages
         run: uv run python scripts/docs.py --check
+      - name: Test how the site is put together
+        run: uv run pytest -q tests/test_docs_site.py
       - name: Build the site
-        run: uv run zensical build --clean --strict
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The last release on GitHub, which is made after PyPI has it; not a tag that still waits.
+          release=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          uv run python scripts/docs_site.py --release "$release"
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
