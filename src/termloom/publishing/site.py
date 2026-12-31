@@ -355,7 +355,8 @@ class SiteBuilder(SiteViews):
         examples = in_turn([x["words"] for x in subjects]) if many or len(subjects) == 1 else []
         self.render("index.html", "index.html", modules=subjects, many=many, examples=examples,
                     total=len(c.views), groups=c.groups_by_name, n_classes=len(self.classes), n_properties=len(self.properties),
-                    downloads=c.downloads)
+                    downloads=c.downloads, articles=sorted(self.articles.listed(""), key=lambda a: a["date"], reverse=True),
+                    changed=[] if self.preview else self.changed_lately(c.views, c.onto))
         self.render("terms.html", "terms.html", **self.az(c.views))
         self.render("terms-by-subject.html", "terms-by-subject.html", **self.by_subject(c.views))
         if not self.preview:  # a preview has its own Changes page: what the proposal changes

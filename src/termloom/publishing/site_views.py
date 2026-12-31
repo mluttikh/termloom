@@ -458,6 +458,21 @@ class SiteViews:
                 c["entities"].sort(key=lambda x: x["label"].casefold())
         return [{"day": d, "commits": list(commits.values())} for d, commits in days.items()]
 
+    def changed_lately(self, views: dict, onto: dict, most: int = 3) -> list[dict]:
+        """For the home page: the terms that changed last, or their classes, {label, url: the term's, day}, newest first;
+        in a project without terms, whatever changed. None when all came in one change: that is the start."""
+        terms = {v.label.casefold(): v.url for v in views.values()}
+        found = [x for x in self.changed(views, onto) if x["what"] != "article" and (not terms or x["label"].casefold() in terms)]
+        if len({x["changes"][0].sha for x in found}) < 2:
+            return []
+        found.sort(key=lambda x: x["label"].casefold())
+        found.sort(key=lambda x: (x["changes"][0].date, x["changes"][0].sha), reverse=True)
+        names: dict[str, dict] = {}
+        for x in found:
+            names.setdefault(x["label"].casefold(), {"label": x["label"], "url": terms.get(x["label"].casefold(), x["url"]),
+                                                       "day": day_words(x["changes"][0].date)})
+        return list(names.values())[:most]
+
     def changed(self, views: dict, onto: dict) -> list[dict]:
         """Every entity and article with a history: {label, url, what, module, module_id, changes: [Change], newest first}."""
         found = []

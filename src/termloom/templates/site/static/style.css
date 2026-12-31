@@ -263,6 +263,10 @@ ul.plain li { margin: 4px 0; }
 .subjects-list.many li { border-top-width: 1px; padding-top: 10px; }
 .subjects-list.many h3 { font-size: var(--text-md); }
 .subjects-list.many p { font-size: var(--text-base); color: var(--muted); }
+p.home-groups { margin: 22px 0 0; }
+.home-more { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 0 32px; margin-top: 12px; }
+.home-more ul { margin: 0 0 8px; padding: 0; list-style: none; }
+.home-more li { margin: 0 0 8px; }
 .home-facts { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--text-base); }
 .home-facts p { margin: 0 0 6px; }
 

@@ -34,21 +34,34 @@
 </section>
 {% endif %}
 
-{% if groups %}
-<section id="groups">
-  <h2>Groups of terms</h2>
-  <p class="muted">Terms picked from any level, or any module, for a purpose: the choices a system offers, the steps of a process.</p>
-  <ul class="article-list">
-    {% for x in groups %}<li><a href="{{ x.url }}">{{ x.label }}</a> <span class="muted small">{{ x.count }} term{{ "s" if x.count != 1 }}{% if x.ordered %}, in order{% endif %}{% if x.module %} · {{ x.module.title }}{% endif %}</span></li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
+{% if groups %}<p class="home-words home-groups muted" id="groups">Groups of terms: {% for x in groups %}<a href="{{ x.url }}">{{ x.label }}</a> {% endfor %}</p>{% endif %}
 
-<section>
-  <h2>Something missing or wrong?</h2>
-  <p>Every term page has buttons to comment or suggest a change, in your own words. <a href="feedback.html">How feedback works</a></p>
-</section>
+<div class="home-more">
+  {% if articles %}
+  <section>
+    <h2>Articles</h2>
+    <ul>
+      {% for a in articles[:3] %}<li><a href="{{ a.href }}">{{ a.title }}</a>{% if a.summary %}<br><span class="muted small">{{ a.summary }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% if articles|length > 3 %}<p class="small"><a href="a/index.html">All {{ articles|length }} articles</a></p>{% endif %}
+  </section>
+  {% endif %}
+  {% if changed %}
+  <section>
+    <h2>Changed lately</h2>
+    <ul>
+      {% for x in changed %}<li><a href="{{ x.url }}">{{ x.label }}</a> <span class="muted small">{{ x.day }}</span></li>
+      {% endfor %}
+    </ul>
+    <p class="small"><a href="recent.html">All changes</a></p>
+  </section>
+  {% endif %}
+  <section>
+    <h2>Something missing or wrong?</h2>
+    <p>Every term page has buttons to comment or suggest a change, in your own words. <a href="feedback.html">How feedback works</a></p>
+  </section>
+</div>
 
 <section class="home-facts" aria-label="About this vocabulary">
   <p>{{ total }} term{{ "s" if total != 1 }}{% if n_classes %} · {{ n_classes }} class{{ "es" if n_classes != 1 }}{% endif %}{% if n_properties %} · {{ n_properties }} propert{{ "ies" if n_properties != 1 else "y" }}{% endif %} · language{{ "s" if cfg.languages|length != 1 }}: {{ cfg.languages|join(", ") }}

@@ -18,7 +18,8 @@ The website has:
   preview, what the proposal changes), and [feeds](#follow-the-changes) to follow them;
 - a home page that opens with the search and the vocabulary's subjects (its modules), each with its description and four of its
   terms. termloom picks the terms that the definitions of others name most, because those are the ones to know first. With
-  more than eight modules, or with one, it shows a few terms under the search instead. The downloads, the licence and the
+  more than eight modules, or with one, it shows a few terms under the search instead. Below them are the groups of terms, the three newest articles and the three
+  terms that changed last. The downloads, the licence and the
   version are at the end;
 - a page per module with its terms as a tree;
 - **Pictures**, when the project has saved pictures ([saved views](../editor/find.md#find-and-filter)):

@@ -13,7 +13,7 @@ when they do.
 - **Under more than one.** *Find and filter* in the editor finds the terms and classes with more than one broader one, at *Place in the hierarchy*.
 
 - **A home page for who comes to look up a word.** It opens with a large search field, and then the subjects: each module with its description and four of its terms.
-  Those are the terms that other definitions name most. The downloads, the version and the licence are at the end.
+  Those are the terms that other definitions name most. Then come the three newest articles and the three terms that changed last. The downloads, the version and the licence are at the end.
 
 ### Removed
 
