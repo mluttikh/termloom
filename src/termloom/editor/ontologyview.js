@@ -12,6 +12,7 @@ import { facetDatatype } from "./expressions.js";
 import { checksSection, expressionBox, facetRows, inheritedRules, newRule, unread } from "./expressionview.js";
 import { pictureSaving } from "./facetsview.js";
 import { an, TITLES } from "./fields.js";
+import { addFieldMenu } from "./addfield.js";
 import { addHelp } from "./formhelp.js";
 import { assistBox, discard, effectsBox, HOW_MANY, howManyField, itemChanges, liveSummary, markDirty, trackVisits, updateFormState,
   usedBySection } from "./formview.js";
@@ -69,6 +70,45 @@ function itemSummaries(form, others) {
     },
   };
 }
+/** What Add offers on the form of a class, a property or an individual (addfield.js). */
+const IN_NAME = "Name and definition", IN_PLACE = "Place among the classes", IN_USE = "How it is used";
+const ABOUT = [
+  { name: "Other names", section: IN_NAME, field: "otherNames" },
+  { name: "Comment", section: IN_NAME, field: "comments" },
+];
+const MODELLED = { name: "Term", section: IN_NAME, field: "term" };
+const OF_A_PROPERTY = [
+  { name: "Characteristics", section: IN_USE, field: "characteristics", often: true,
+    value: (form) => Object.entries(form.characteristics).some(([k, on]) => on && !(form.kind === "object" && HOW_MANY.includes(k))) },
+  { name: "Superproperty", section: IN_USE, field: "superproperties", often: true },
+  { name: "Inverse", section: IN_USE, field: "inverse", often: true },
+  ...ABOUT,
+  { name: "Equivalent to", section: IN_USE, field: "sameProperties" },
+  { name: "Disjoint with", section: IN_USE, field: "disjointProperties" },
+  { name: "Property chain", section: IN_USE, field: "chains" },
+];
+const ADD_FIELDS = {
+  class: [
+    { name: "Rule", section: "Rules", field: "rules", often: true },
+    { name: "Check", section: "Checks on data (SHACL)", field: "checks", value: (form) => form.checks?.rows, often: true },
+    { name: "Disjoint class", section: IN_PLACE, field: "disjoint", often: true },
+    { name: "Full definition", section: "Full definition (equivalent class)", field: "defined", value: (form) => form.defined.filter((d) => !isUnder(d)), often: true },
+    MODELLED, ...ABOUT,
+    { name: "Equivalent class", section: IN_PLACE, field: "equivalent" },
+    { name: "Disjoint union of", section: IN_PLACE, field: "divisions" },
+    { name: "Key", section: "Keys", field: "keys" },
+    { name: "Members", section: "Members", field: "valuesUnder", value: (form) => form.defined.some(isUnder) },
+  ],
+  object: OF_A_PROPERTY,
+  datatype: OF_A_PROPERTY, // it has no inverse and no chain
+  individual: [
+    { ...MODELLED, often: true },
+    { name: "Same as", section: "What it is", field: "sameAs", often: true },
+    { name: "Different from", section: "What it is", field: "differentFrom" },
+    ...ABOUT,
+  ],
+};
+
 /** A class's members: the term that its values are under, and what is in it now. */
 function membersSection(form, ro, field, readAgain) {
   const at = () => form.defined.findIndex(isUnder);
@@ -455,6 +495,7 @@ export function renderItemForm() {
           { label: "Copy link", run: copyLink }, ...aboutActions(form.iri, url),
           { label: `Delete ${what(form.kind)}…`, run: askDeleteItem, danger: true }]))));
   foldSections($(".ed-form"), itemSummaries(form, others));
+  if (!ro) addFieldMenu($(".ed-form"), ADD_FIELDS[form.kind], form, detailsBox);
   addHelp($(".ed-form"), form.kind);
   trackVisits($(".ed-form"));
   updateFormState();

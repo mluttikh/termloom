@@ -30,7 +30,9 @@ section with a problem opens by itself.
 
 Not everything is there:
 
-- **Empty fields** are out of the way, but for *Sources*. **+ Add field**, below the form, lists them.
+- **Empty fields** are out of the way, on every form; what a definition can't do without, such as *Sources*, stays. **Add**, below the form,
+  has a button for the ones used most, such as *Code* or *Rule*, and *Another field…* finds the others, also by
+  everyday words. So does ⌘K.
 - **The *Ontology* tab** is there when the module's [aim](../../concepts/pipeline.md#the-aim-of-a-module) is an
   ontology, or when it has classes. Every field of a term is there in every module.
 - **The *Sources* tab** lists what your definitions and articles rest on. [More about sources](../stewards/sources.md)

@@ -18,10 +18,10 @@ import { $, failed, h, MAC, markActive, MOD } from "./ui.js";
 
 // -- command palette and keyboard shortcuts --------------------------------------------------------------
 
-/** The fields of a class's or property's form, for the palette: found by the standard name and by everyday words.
+/** The fields of a class's or property's form, for the palette and the search of Add: found by the standard name and by everyday words.
  * [data-field, name, everyday words, the kinds that have it (both kinds of property, when left out)].
  * @type {[string, string, string, string[]?][]} */
-const ITEM_FIELDS = [
+export const ITEM_FIELDS = [
   ["domain", "domain", "used for class subject source from who has it rdfs:domain"],
   ["range", "range", "links to value target datatype kind of value limits rdfs:range"],
   ["howMany", "cardinality: how many each side can have", "functional inverse functional at most one identifies number", ["object"]],
@@ -140,6 +140,7 @@ function toField(iri, key) {
   const focus = () => {
     const el = document.querySelector(`.ed-form [data-field="${key}"]`);
     if (!el) return;
+    if (el.closest("[hidden]") && editor.addField?.(key)) return; // it was empty: Add has it
     const box = el.closest("details"); if (box) box.open = true;
     el.scrollIntoView({ block: "center" });
     el.querySelector("input, textarea, select")?.focus({ preventScroll: true });

@@ -68,7 +68,7 @@ branch, such as *Parcel* and *Shipping unit*, there is already the [broader term
 **The mistake to watch for** is to put a fact in it that data needs. *Shipment* is related to *Carrier*, but that doesn't say that a carrier
 transports a shipment, or how many carriers there are. Say that in the ontology, with a property such as *has carrier*.
 
-**How to do it:** [Add a term](../guides/editor/add-a-term.md). An empty field is under *+ Add field*.
+**How to do it:** [Add a term](../guides/editor/add-a-term.md). An empty field is beside *Add*, below the form.
 
 !!! abstract "Formal definition: `skos:related`"
 

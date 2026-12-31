@@ -30,6 +30,9 @@ when they do.
 
 - **A calmer form: one kind of help.** Only a field that is empty when you open the form explains itself. *Explanations*, below the name, shows them all, with
   *How this works* at each section, and your browser remembers it. *Guide* beside it opens the documentation of the form. The question marks at words with a formal meaning stay.
+- **A calmer form: empty fields wait under *Add*.** The forms of classes, properties and individuals now show what the thing has, as the form of a term did. *Add*, below the
+  form, replaces *+ Add field*: the fields used most are buttons (for a class: *Rule*, *Check*, *Disjoint class*, *Full definition*), and *Another field…* finds the
+  others, also by everyday words. The order never changes. ⌘K also goes to a field that is out of sight, and a list opens with its first line.
 
 - **The number in a tree counts every level.** In a module's tree on the website, the number beside a term said how many terms are directly below it. It now
   counts the terms below those too. The tree in the editor has the same number.

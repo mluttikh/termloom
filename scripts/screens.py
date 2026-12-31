@@ -622,9 +622,10 @@ def explanations(page) -> list[str]:
 
 
 def find_field(page) -> list[str]:
-    """On a property's form, ⌘K finds Domain and Range by the standard name and by everyday words, and goes there."""
+    """On a property's form, ⌘K finds Domain and Range by the standard name and by everyday words, and goes there; also a
+    field that is empty and so under Add, whose search knows the same words."""
     problems = []
-    for typed, name in [("domain", "domain"), ("used for", "domain"), ("range", "range"), ("links to", "range")]:
+    for typed, name in [("domain", "domain"), ("used for", "domain"), ("range", "range"), ("links to", "range"), ("other direction", "inverse")]:
         page.keyboard.press("ControlOrMeta+k")
         page.fill("dialog[open] input", typed)
         option = f"dialog[open] :text('Change the {name}')"
@@ -633,6 +634,11 @@ def find_field(page) -> list[str]:
         page.wait_for_timeout(100)
         if not page.evaluate(f"() => !!document.activeElement.closest('[data-field={name}]')"):
             problems.append(f"⌘K, {typed}: the field {name} isn't open for typing")
+    page.click(".ed-add-field button:text-is('Another field…')")
+    page.fill("[aria-label='Find a field']", "follows from")
+    page.keyboard.press("Enter")
+    if not page.evaluate("() => !!document.activeElement.closest('[data-field=chains]')"):
+        problems.append("Add, follows from: the property chain isn't open for typing")
     return problems
 
 

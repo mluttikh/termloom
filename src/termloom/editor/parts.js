@@ -22,7 +22,7 @@ export function sectionIndex() {
   const content = $("#ed-content");
   const form = content.querySelector(":scope > .ed-form");
   if (form?.querySelector(":scope > .ed-index-mini")) return; // already there
-  const heads = form ? [...form.querySelectorAll(":scope > .ed-section > h2, :scope > details.ed-section > summary")] : [];
+  const heads = form ? [...form.querySelectorAll(":scope > .ed-section:not([hidden]) > h2, :scope > details.ed-section:not([hidden]) > summary")] : [];
   if (heads.length < 4) return;
   const slug = (s) => "s-" + s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const targets = heads.map((hd) => {

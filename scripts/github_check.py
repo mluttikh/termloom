@@ -263,7 +263,9 @@ def journey(run: Run) -> None:
     assert b"by forklift" in gh.blobs[gh.trees[gh.commits[gh.refs[branch]]["tree"]]["vocab/shipping/pallet.ttl"]]
 
     run.go("class=Party&edit")
-    page.locator(".ed-form textarea").first.fill("Someone who takes part in moving goods, such as a shipper.")
+    page.get_by_role("button", name="Another field…").click()  # an empty field is under Add
+    page.get_by_role("button", name="Comment").click()
+    page.locator(".ed-form textarea[name=comments-en]").fill("Someone who takes part in moving goods, such as a shipper.")
     page.get_by_role("button", name="Save", exact=True).click()
     run.expect("#ed-toast", 'Saved "Party".')
     run.seen("a class saved")

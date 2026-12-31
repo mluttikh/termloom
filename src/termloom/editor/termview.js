@@ -1,5 +1,6 @@
 // The form of a term: its fields, what is hidden while empty, and saving.
 
+import { addFieldMenu } from "./addfield.js";
 import { followedWords } from "./follow.js";
 import { SOURCES_HINT, sourceList } from "./sourcelist.js";
 import { aiBox, lookupBox } from "./aidraftview.js";
@@ -284,7 +285,7 @@ export function renderForm() {
         form.isNew ? null : moreMenu([{ label: "Add a narrower term", run: () => addTerm({ module: form.module, broader: [form.iri] }) },
           ...termActions(form.iri, (run) => run), ...aboutActions(form.iri, termUrl(editor.id))]))));
   foldSections($(".ed-form"), termSummaries(form, lang, others));
-  if (!ro) addFieldMenu($(".ed-form"), form, lang, detailsBox);
+  if (!ro) addFieldMenu($(".ed-form"), ADD_FIELDS, form, detailsBox);
   if (essentials()) essentialsForm($(".ed-form"), form, detailsBox);
   addHelp($(".ed-form"));
   trackVisits($(".ed-form"));
@@ -311,105 +312,21 @@ function essentialsForm(formEl, form, detailsBox) {
     h("button", { type: "button", class: "ed-btn link small", onclick: () => setView(false) }, "Full view")), detailsBox.nextSibling);
 }
 
-/** What + Add field offers: { name, section, field, adds (the button that adds one) }; `whole`: the
- * section is hidden while it is empty, else the field alone. */
+/** What Add offers on a term's form (addfield.js). Sources always show: a definition without one is what asks for one. */
 const ADD_FIELDS = [
+  { name: "Code", section: "Codes", field: "codes", often: true },
+  { name: "Related terms", section: "Connections", field: "related", rule: "related", often: true },
+  { name: "Scope", section: "How to use", field: "scope", of: "scopeNotes", rule: "scopeNotes", often: true },
+  { name: "Example", section: "How to use", field: "examples", rule: "examples", often: true },
+  { name: "Usage rule", section: "How to use", field: "usage", rule: "usage", often: true },
   { name: "Search-only names", section: "Name and definition", field: "searchNames", rule: "searchNames" },
   { name: "Quoted from", section: "Name and definition", field: "quotedFrom" },
-  { name: "Scope", section: "How to use", field: "scope", whole: true }, { name: "Usage rules", section: "How to use", field: "usage", whole: true },
-  { name: "Examples", section: "How to use", field: "examples", whole: true },
-  { name: "History note", section: "Notes", field: "history", whole: true }, { name: "Note", section: "Notes", field: "notes", whole: true },
-  { name: "Note for editors", section: "Notes", field: "editorial", whole: true },
-  { name: "Code", section: "Codes", field: "codes", adds: "+ Add code", whole: true },
-  { name: "Related terms", section: "Connections", field: "related", rule: "related" },
-  { name: "Group", section: "Groups", field: "groups", whole: true },
-  { name: "Link to another vocabulary", section: "Links to other vocabularies", field: "links", adds: "+ Add link", whole: true },
+  { name: "History note", section: "Notes", field: "history" }, { name: "Note", section: "Notes", field: "notes" },
+  { name: "Note for editors", section: "Notes", field: "editorial" },
+  { name: "Group", section: "Groups", field: "groups" },
+  { name: "Link to another vocabulary", section: "Links to other vocabularies", field: "links" },
   { name: "Experts", section: "Status", field: "experts" },
 ];
-
-/** The form shows only what the term has: a field or section that is empty, and isn't
- * required, is hidden, and + Add field (with a search) brings back the one you need. Sources always show: a
- * definition without one is what asks for one. */
-function addFieldMenu(formEl, form, lang, before) {
-  const filled = (key) => Object.values(form[key] || {}).some((x) => (Array.isArray(x) ? x.some((y) => String(y).trim()) : String(x || "").trim()));
-  const required = (...keys) => keys.some((k) => V.rules[k] && V.rules[k].min);
-  const emptySection = {
-    "How to use": !(form.scopeNotes[lang] || "").trim() && !(form.usage[lang] || []).length && !(form.examples[lang] || []).length
-      && !required("scopeNotes", "usage", "examples"),
-    Notes: !["history", "notes", "editorial"].some(filled) && !form.changeNotes.length,
-    Codes: !form.codes.length,
-    Groups: !form.groups.length,
-    "Links to other vocabularies": !form.links.length,
-  };
-  const emptyField = {
-    searchNames: !(form.searchNames[lang] || []).length, quotedFrom: !form.quotedFrom.length,
-    related: !form.related.length, experts: !(form.experts || []).length,
-  };
-  const sectionOf = (title) => [...formEl.querySelectorAll(":scope > .ed-section")].find((x) => x.querySelector(":scope > h2, :scope > summary > h2")?.textContent === title);
-  // Found now, by their titles (a "How this works" link joins the titles later).
-  const sections = new Map(ADD_FIELDS.map((it) => [it.section, sectionOf(it.section)]));
-  const fieldEl = (it) => sections.get(it.section)?.querySelector(`[data-field="${it.field}"]`);
-  const hidden = new Set(); // the items whose field is out of sight
-  for (const it of ADD_FIELDS) {
-    const el = it.whole ? (emptySection[it.section] && sections.get(it.section)) : (emptyField[it.field] && !required(it.rule || it.field) && fieldEl(it));
-    if (!el) continue;
-    el.hidden = true;
-    hidden.add(it);
-  }
-  if (!hidden.size) return;
-  const hint = h("span", { class: "muted small" });
-  const say = () => { hint.textContent = ` Hidden while empty: ${[...hidden].map((it) => it.name).join(", ")}.`; };
-  say();
-  const btn = h("button", { type: "button", class: "ed-btn", "aria-expanded": "false", "aria-controls": "ed-add-field-list" }, "+ Add field");
-  const search = h("input", { type: "search", class: "ed-input", placeholder: "Find a field…", "aria-label": "Find a field", autocomplete: "off" });
-  const list = h("ul", { id: "ed-add-field-list", class: "ed-add-field-list" });
-  const panel = h("div", { class: "ed-add-field-panel", hidden: true }, search, list);
-  const close = (focus = true) => { panel.hidden = true; btn.setAttribute("aria-expanded", "false"); if (focus) btn.focus(); };
-  const pick = (it) => {
-    const sec = sections.get(it.section);
-    if (it.whole) {
-      sec.hidden = false;
-      for (const x of [...hidden]) if (x.section === it.section) hidden.delete(x);
-    } else {
-      fieldEl(it).hidden = false;
-      hidden.delete(it);
-    }
-    if (sec.tagName === "DETAILS") sec.open = true;
-    close(false);
-    if (!hidden.size) row.remove(); else { draw(); say(); }
-    if (it.adds) [...sec.querySelectorAll("button")].find((b) => b.textContent === it.adds)?.click();
-    const el = sec.querySelector(`[data-field="${it.field}"]`) || sec;
-    el.scrollIntoView({ block: "center" });
-    const inputs = el.querySelectorAll("input:not([type=hidden]), textarea, select");
-    (inputs[inputs.length - 1] || el.querySelector("button"))?.focus({ preventScroll: true });
-  };
-  const draw = () => {
-    const q = search.value.trim().toLowerCase();
-    const items = [...hidden].filter((it) => !q || `${it.name} ${it.section}`.toLowerCase().includes(q));
-    list.replaceChildren(...(items.length ? items.map((it) => h("li", {}, h("button", { type: "button", class: "ed-btn link", onclick: () => pick(it) }, it.name,
-      h("small", { class: "muted" }, ` · ${it.section}`)))) : [h("li", { class: "muted small" }, "No field by that name is hidden.")]));
-    return items;
-  };
-  search.addEventListener("input", draw);
-  search.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); const items = draw(); if (items[0]) pick(items[0]); }
-    else if (e.key === "Escape") { e.preventDefault(); close(); }
-    else if (e.key === "ArrowDown") { e.preventDefault(); list.querySelector("button")?.focus(); }
-  });
-  list.addEventListener("keydown", (e) => {
-    const all = [...list.querySelectorAll("button")], at = all.indexOf(document.activeElement);
-    if (e.key === "Escape") { e.preventDefault(); close(); }
-    else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); (e.key === "ArrowDown" ? all[at + 1] : all[at - 1] || search)?.focus(); }
-  });
-  btn.addEventListener("click", () => {
-    const open = panel.hidden;
-    panel.hidden = !open;
-    btn.setAttribute("aria-expanded", String(open));
-    if (open) { search.value = ""; draw(); search.focus({ preventScroll: true }); panel.scrollIntoView({ block: "nearest" }); }
-  });
-  const row = h("div", { class: "ed-add-field" }, btn, hint, panel);
-  before.before(row);
-}
 
 /** On a term's form: its narrower terms (they say what their broader one is, so they're changed on their own forms). */
 function narrowerList(form) {

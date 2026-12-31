@@ -141,12 +141,14 @@ def test_show_changes_marks_each_changed_field():
 
 
 def test_the_form_shows_what_the_term_has():
-    """A field or section that is empty and not required is hidden, + Add field (with a search)
-    brings it back; linked terms carry a status dot and open in a peek beside the form, with the ones before and
+    """On every form, a field or section that is empty and not required is hidden, and Add brings it back (the ones used
+    often are buttons, a search finds the others); linked terms carry a status dot and open in a peek beside the form, with the ones before and
     after them, and a modifier key still goes there."""
     assert "if (!ro) addFieldMenu(" in body("renderForm")
+    assert "if (!ro) addFieldMenu(" in body("renderItemForm")
     menu = body("addFieldMenu")
-    assert "required(" in menu and '"+ Add field"' in menu and '"Find a field"' in menu and "Hidden while empty" in menu
+    assert "V.rules[it.rule]?.min" in menu and '"Another field…"' in menu and '"Find a field"' in menu
+    assert "editor.addField?.(key)" in body("toField")  # ⌘K finds a field that is out of sight
     assert ".ed-form .ed-field[hidden] { display: none; }" in (EDITOR / "editor.css").read_text()
     chips = body("picker")
     assert "ed-dot s-" in chips and "peek(values(), n)" in chips and "e.metaKey || e.ctrlKey" in chips
@@ -176,7 +178,7 @@ def test_a_term_without_a_source_asks_for_one():
     empty box is no change, and typing in the panel leaves the form behind it alone."""
     fields = (EDITOR / "termview.js").read_text().split("const ADD_FIELDS")[1].split("];")[0]
     assert '"quotedFrom"' in fields and '"sources"' not in fields
-    assert "sources:" not in body("addFieldMenu")
+    assert '"sources"' not in (EDITOR / "ontologyview.js").read_text().split("const ADD_FIELDS")[1].split("\n};")[0]
     assert 'sourceList(form, false, "sources", { onchange: update })' in body("quickAdd")
     page = body("renderPage")
     assert "!d.sources.length && !d.quotedFrom?.length && !d.deprecated) askSource(article, v)" in page
