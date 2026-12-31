@@ -26,7 +26,7 @@
     {% for item in modules %}{% set m = item.module %}
     <li>
       <h3><a href="m/{{ m.id }}.html">{{ m.title }}</a></h3>
-      {% if m.description %}<p>{{ m.description }}</p>{% endif %}
+      {% if item.about %}<p>{{ item.about }}</p>{% endif %}
       {% if item.words and not many %}<p class="home-words">{{ words(item.words) }}{% if item.all > item.words|length %}<a class="muted" href="m/{{ m.id }}.html">all {{ item.all }} {{ item.what }}</a>{% endif %}</p>{% endif %}
     </li>
     {% endfor %}

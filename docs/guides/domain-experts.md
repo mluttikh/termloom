@@ -7,8 +7,8 @@ or review them. You don't need to know anything about ontologies or Git. New her
 ## What the website is
 
 The website is your organisation's shared vocabulary: the words you use, each with a definition that
-everyone agrees on. Terms are grouped in **modules** and arranged from general to specific: a
-*Green bean* is a kind of *Coffee bean*.
+everyone agrees on. Terms are grouped by **subject** and arranged from general to specific: a
+*Green bean* is a kind of *Coffee bean*. (The people who maintain the vocabulary call a subject a *module*.)
 
 Each term has a page. Under its name and definition, a few short sentences say what it is in plain
 words: *Pallet is a kind of Shipping unit. It has 1 narrower term: Euro pallet.* Then come its other
@@ -55,13 +55,13 @@ the form opens on the page itself, or on GitHub (then you need a GitHub account)
 
 !!! tip "Prefer a spreadsheet?"
 
-    A module's page has *Download the terms for Excel*. Change the definitions or names, add rows for
-    missing terms, and send the file to the module's steward. They import it, and your changes are
+    A subject's page has *Download the terms for Excel*. Change the definitions or names, add rows for
+    missing terms, and send the file to the subject's steward. They import it, and your changes are
     reviewed like any other.
 
 ## What happens next
 
-The person who looks after the module (the **steward**) gets your feedback and answers it. When your
+The person who looks after the subject (the **steward**) gets your feedback and answers it. When your
 suggestion is accepted, you are credited for it, and it appears on the website after a review, usually
 within days. If you used GitHub, you get notified of the answer. On the website's form you can leave
 your email address, if the vocabulary offers it: you then get an email for each answer and when your

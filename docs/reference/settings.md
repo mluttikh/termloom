@@ -97,7 +97,7 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | `modules[].path` | `vocab/<id>` | Folder with the module's term files. |
 | `modules[].steward` | `""` | GitHub user (`@name`) or team who looks after the module; feedback is assigned to them. |
 | `modules[].aim` | `worked out` | What the module is for: `vocabulary` (shared words) or `ontology` (also classes, relations and rules). Left out, a module with classes, questions or test cards is an ontology. |
-| `modules[].description` | `""` | A sentence about the module, shown on its page. |
+| `modules[].description` | `""` | A sentence about the module, shown on its page and on the website's home page. |
 | `modules[].layout` | `flat` | `flat`: `&lt;path&gt;/&lt;id&gt;.ttl`. `by-letter`: `&lt;path&gt;/&lt;first letter&gt;/&lt;id&gt;.ttl`, for modules with more than about 800 terms. Change it with `termloom set --layout`. |
 | `modules[].letters` | `1` | With `layout: by-letter`: how many characters of the id get a folder, each inside the one before. With 2, `30213100` is in `&lt;path&gt;/3/0/`. `termloom set --layout` chooses it, so that no folder gets too many files. |
 
@@ -195,7 +195,7 @@ site:
   #          don't allow workflows to update any branch
   publishing: branch
   # the largest context pack (packs/<module>.md, get_context_pack) in bytes; a bigger module is split by branch
-  pack_size: 10000
+  pack_size: 11000
 
 # Feedback without a GitHub account: the address of your feedback bot (see feedback-bot/README.md).
 # When empty, the feedback buttons open GitHub's own issue forms.
@@ -216,11 +216,13 @@ prefixes: {}
 modules:
   - id: shipping
     title: Shipping
+    description: How goods travel to customers and back, and who takes part.
     path: vocab/shipping
     aim: ontology
     steward: "@mluttikh"
   - id: warehousing
     title: Warehousing
+    description: How goods are received, stored, picked and sent from a warehouse.
     path: vocab/warehousing
     aim: vocabulary
     steward: "@mluttikh"

@@ -19,7 +19,7 @@
 {% if sheet and tree %}<p class="muted small">Easier in a spreadsheet? <a href="{{ root }}{{ sheet }}" download>Download the terms for Excel</a>, change them or add new ones, and send the file to {{ module.steward or "the vocabulary's maintainers" }}. Changed cells are imported as one proposed change.</p>{% endif %}
 {% if groups %}
 <h2 id="groups">Groups of terms</h2>
-<p class="muted small">Terms picked from any level, or any module, for a purpose: the choices a system offers, the steps of a process.</p>
+<p class="muted small">Terms picked from any level, or any subject, for a purpose: the choices a system offers, the steps of a process.</p>
 <ul class="article-list">
   {% for x in groups %}<li><a href="{{ root }}{{ x.url }}">{{ x.label }}</a> <span class="muted small">{{ x.count }} term{{ "s" if x.count != 1 }}{% if x.ordered %}, in order{% endif %}</span>{% if x.definition %}<br><span class="muted small">{{ x.definition }}</span>{% endif %}</li>
   {% endfor %}
@@ -27,7 +27,7 @@
 {% endif %}
 {#- The terms first; what holds across them folded under them (item 27). -#}
 {% if guidance %}<details class="guidance ref-fold" id="guidance">
-<summary><h2>Guidance for this module</h2> <span class="muted small">what holds across its terms</span></summary>
+<summary><h2>Guidance for this subject</h2> <span class="muted small">what holds across its terms</span></summary>
 <p class="muted small">For people and AI assistants. A term's usage rule comes before it where the two differ.</p>
 {{ guidance|safe }}
 </details>{% endif %}
@@ -40,7 +40,7 @@
 </ul>
 {% endif %}
 {% if answers %}
-<h2 id="answers">Questions this module answers</h2>
+<h2 id="answers">Questions this subject answers</h2>
 <ul class="answers">
   {% for q in answers %}
   <li>{% if q.onboarding %}<span class="chip">start here</span> {% endif %}{{ q.question }}{% if q.phrasings %}<br><span class="muted small">Also asked as: {% for p in q.phrasings %}“{{ p }}”{% if not loop.last %} · {% endif %}{% endfor %}</span>{% endif %}</li>
@@ -76,5 +76,5 @@
 {% endif %}
 </details>
 {% endif %}
-<p class="muted small"><a href="{{ module.id }}/progress.html">How far this module is</a>: what it has and what comes next, its readiness for data and AI, and its test cards.</p>
+<p class="muted small"><a href="{{ module.id }}/progress.html">How far this subject is</a>: what it has and what comes next, its readiness for data and AI, and its test cards.</p>
 {% endblock %}

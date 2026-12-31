@@ -654,7 +654,7 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
  *   V, O         the model, for names and tooltips
  *   href(key)    the address of an entity's page, or null (then an IRI links to itself, and a datatype to nothing)
  *   home         {href, label}: the first crumb (the website's home page), or null
- *   moduleHref(m) the address of a module's page, or null
+ *   moduleHref(m) the address of a module's page, or null; moduleWord: what a module is called (the website says Subject)
  *   history      [{date, message, author, url?}] newest first, or null to leave the section out; historyMore: a link to all
  *   slots        HTML to add: top (under the name), afterDefinition, connections (the Lens figure: lenspage.js), aside
  *   source       the item's file, as text; file: its path; repo: {view, history, edit} links
@@ -843,7 +843,7 @@ export function pageHtml(d, ctx) {
     const plain = d.mentionedIn.filter((m) => !apart.has(m.iri));
     if (plain.length) out.push(`<p>${label("Mentioned in", plain.map((m) => (m.field === "scope" ? "the scope note of " : "a usage rule of ") + link(m.iri)).join(", "))}</p>`);
   } else if (d.kind === "group") {
-    groupHtml(d, out, { V, link, links, label });
+    groupHtml(d, out, { V, link, links, label, moduleWord: ctx.moduleWord || "Module" });
   } else {
     if (ctx.slots?.connections) out.push(`<h2>Connections</h2>${ctx.slots.connections}`);
     if (d.terms.length && !others.length) out.push(`<p>${label("Models the term", links(d.terms))}</p>`);
@@ -953,7 +953,7 @@ function factsBox(d, ctx, { changed, stewardLink, w, lang }) {
   const { explain } = kit(d, ctx);
   const row = (k, v, word) => { if (v) rows.push(`<dt>${esc(k)}${word ? explain(word) : ""}</dt><dd>${v}</dd>`); };
   const moduleHref = d.module && ctx.moduleHref ? ctx.moduleHref(d.module) : "";
-  row("Module", d.module ? (moduleHref ? `<a href="${esc(moduleHref)}">${esc(d.module.title)}</a>` : esc(d.module.title)) : "");
+  row(ctx.moduleWord || "Module", d.module ? (moduleHref ? `<a href="${esc(moduleHref)}">${esc(d.module.title)}</a>` : esc(d.module.title)) : "");
   row("Steward", stewardLink);
   row(d.experts.length === 1 ? "Expert" : "Experts", d.experts.map((x) => webLink(x.iri, x.handle)).join(", "));
   row("Changed", changed ? esc(day(changed.date)) : "");
@@ -1084,7 +1084,7 @@ function classHtml(d, out, { V, link, links, list, parts, name, label, explain, 
 
 /** A group's members: in its order (numbered) or A to Z, each with its module and broader terms, so the reader sees
  * where each comes from; then the groups it is part of. */
-function groupHtml(d, out, { V, link, links, label }) {
+function groupHtml(d, out, { V, link, links, label, moduleWord }) {
   out.push("<h2>Members</h2>");
   if (!d.members.length) out.push('<p class="muted">No members yet.</p>');
   else {
@@ -1099,7 +1099,7 @@ function groupHtml(d, out, { V, link, links, label }) {
         : grp ? '<span class="muted">a group</span>' : '<span class="muted">not in the vocabulary</span>';
       return `<tr>${d.ordered ? `<td>${i + 1}</td>` : ""}<td>${link(k)}${status}</td><td>${esc(moduleTitle((t || grp || {}).module))}</td><td>${where}</td></tr>`;
     };
-    out.push(`<table class="props members"><thead><tr>${d.ordered ? "<th>Step</th>" : ""}<th>Member</th><th>Module</th><th>Broader terms</th></tr></thead>`
+    out.push(`<table class="props members"><thead><tr>${d.ordered ? "<th>Step</th>" : ""}<th>Member</th><th>${esc(moduleWord)}</th><th>Broader terms</th></tr></thead>`
       + `<tbody>${d.members.map(row).join("")}</tbody></table>`);
   }
   if (d.memberOf.length) out.push(`<p>${label("Part of", links(d.memberOf))}</p>`);

@@ -364,7 +364,7 @@ def test_guidance_heads_the_pack_the_module_page_and_llms_full(site, demo):
     data = json.loads((site / "packs" / "shipping.json").read_text(encoding="utf-8"))
     assert [s["title"] for s in data["guidance"]["sections"]] == ["Covers", "Defaults", "Ask first", "Common mistakes"]
     page = (site / "m" / "shipping.html").read_text(encoding="utf-8")
-    assert '<h2>Guidance for this module</h2>' in page and "<h3>Defaults</h3>\n<ul><li>Weights are gross weights in kilograms.</li>" in page
+    assert '<h2>Guidance for this subject</h2>' in page and "<h3>Defaults</h3>\n<ul><li>Weights are gross weights in kilograms.</li>" in page
     words = (site / "llms-full.txt").read_text(encoding="utf-8")
     assert words.index("## Guidance for Shipping") < words.index("## Delivery")
     server = mcp.Server(load_config(demo))

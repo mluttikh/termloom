@@ -167,8 +167,7 @@ def test_cut():
 
 
 def test_the_packs_name_each_terms_main_article(server, project, tmp_path):
-    part = "shipping--terms--shipping-unit"  # the module is too big for one pack: the branch with the containers
-    pack = tool(server, "get_context_pack", module="shipping", part=part)
+    pack = tool(server, "get_context_pack", module="shipping")
     line = next(x for x in pack["text"].splitlines() if x.startswith("- **Container**"))
     assert line.endswith("Article: Decision: one term per container size (get_article shipping/two-container-terms, "
                          "or https://mluttikh.github.io/acme-logistics-demo/a/shipping/two-container-terms.md).")
@@ -183,4 +182,4 @@ def test_the_packs_name_each_terms_main_article(server, project, tmp_path):
     from termloom.publishing.site import SiteBuilder
 
     SiteBuilder(load_project(load_config(project)), tmp_path / "site").build()
-    assert (tmp_path / f"site/packs/{part}.md").read_text(encoding="utf-8") == pack["text"]
+    assert (tmp_path / "site/packs/shipping.md").read_text(encoding="utf-8") == pack["text"]

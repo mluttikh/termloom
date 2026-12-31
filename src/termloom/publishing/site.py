@@ -369,7 +369,7 @@ class SiteBuilder(SiteViews):
                     guides=c.guides)
 
     def subjects(self, c: Content) -> list[dict]:
-        """Each module for the home page: {module, words: the terms to know first, all: how many there are, what}. A
+        """Each module for the home page: {module, about, words: the terms to know first, all: how many there are, what}. A
         module with only an ontology shows its classes."""
         classes = [o for o in c.onto.values() if o.is_class]
         of_terms, of_classes = named_in_definitions(c.views.values()), named_in_definitions(classes)
@@ -378,7 +378,8 @@ class SiteBuilder(SiteViews):
             m = item["module"]
             what, everything, named = ("terms", c.views.values(), of_terms) if item["count"] else ("classes", classes, of_classes)
             members = [v for v in everything if v.module and v.module.id == m.id]
-            out.append({"module": m, "words": key_words(members, named), "all": len(members), "what": what})
+            out.append({"module": m, "about": self.text(URIRef(self.cfg.scheme_iri(m.id)), SKOS.definition) or m.description,
+                        "words": key_words(members, named), "all": len(members), "what": what})
         return out
 
     def _module_pages(self, c: Content) -> None:

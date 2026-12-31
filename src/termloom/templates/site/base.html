@@ -27,15 +27,15 @@
     {%- macro item(href, key, label, cls="") -%}
       <li{% if cls %} class="{{ cls }}"{% endif %}><a href="{{ root }}{{ href }}"{% if nav_current == key %} aria-current="page"{% endif %}>{{ label }}</a></li>
     {%- endmacro %}
-    {#- The sections, as docs websites have them: Terms, Modules, Articles, Changes, and the rest under Explore. -#}
+    {#- The sections, as docs websites have them (a subject is a module, in words for readers): Terms, Subjects, Articles, Changes, and the rest under Explore. -#}
     <nav class="site-nav" aria-label="Sections">
       <ul class="nav-list">
         {{ item("terms.html", "terms", "Terms") }}
         <li class="nav-keep"><details class="nav-menu nav-modules">
-          <summary{% if nav_current.startswith("m:") %} aria-current="page"{% endif %}>Modules</summary>
+          <summary{% if nav_current.startswith("m:") %} aria-current="page"{% endif %}>Subjects</summary>
           <ul class="nav-menu-list{% if cfg.modules|length > 12 %} columns{% endif %}">
             {% for m in cfg.modules %}{{ item("m/" ~ m.id ~ ".html", "m:" ~ m.id, m.title) }}{% endfor %}
-            <li class="nav-all"><a href="{{ root }}progress.html">{% if cfg.modules|length > 1 %}All {{ cfg.modules|length }} modules, with their progress{% else %}The module, with its progress{% endif %}</a></li>
+            <li class="nav-all"><a href="{{ root }}progress.html">{% if cfg.modules|length > 1 %}All {{ cfg.modules|length }} subjects, with their progress{% else %}The subject, with its progress{% endif %}</a></li>
           </ul>
         </details></li>{% if has_articles %}
         {{ item("a/index.html", "articles", "Articles") }}{% endif %}

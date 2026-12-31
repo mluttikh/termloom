@@ -30,7 +30,10 @@ when they do.
 ### Changed
 
 - **Counts and scores are off the home page.** How many terms have which status, the steward and the aim are on each module's page; the steps and the readiness for data and AI are on
-  *How far the vocabulary is*. The menu *Modules* leads there.
+  *How far the vocabulary is*. The menu *Subjects* leads there.
+
+- **Subjects, on the website.** Readers now see the word *subject* where the website said *module*: in the menu, on the home page, on the page of a term and in the search. It is the same
+  thing. The editor, the settings, the command line and the pages about progress still say *module*, and no address changes.
 
 - **A calmer form: words and buttons.** Below a form are now only *Save*, *Undo changes* and *More actions*, in one row. *+ Narrower term*, *+ Narrower class*
   and *+ Property* are in *More actions*, with the identifier to copy and the page on the website. The head of the form is two lines shorter. The definition says *needed for approval*

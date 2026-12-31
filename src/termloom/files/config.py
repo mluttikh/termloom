@@ -160,7 +160,7 @@ SETTINGS: list[tuple[str, str, str]] = [
      "to them."),
     ("modules[].aim", "worked out", "What the module is for: `vocabulary` (shared words) or `ontology` (also classes, relations and "
      "rules). Left out, a module with classes, questions or test cards is an ontology."),
-    ("modules[].description", '""', "A sentence about the module, shown on its page."),
+    ("modules[].description", '""', "A sentence about the module, shown on its page and on the website's home page."),
     ("modules[].layout", "flat", "`flat`: `<path>/<id>.ttl`. `by-letter`: `<path>/<first letter>/<id>.ttl`, for "
      "modules with more than about 800 terms. Change it with `termloom set --layout`."),
     ("modules[].letters", "1", "With `layout: by-letter`: how many characters of the id get a folder, each inside the "

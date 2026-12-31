@@ -23,7 +23,7 @@ def test_the_fact_box_says_who_looks_after_it(config, tmp_path):
     box = page[page.index('<aside class="facts-box" aria-label="About this term">'):]
     box = box[:box.index("</aside>")]
     assert "<dt>Steward</dt>" in box and "@fleet-owner" in box and '<a href="#ask">Ask a question</a>' in box
-    assert '<dt>Module</dt><dd><a href="../m/fleet.html">Fleet</a></dd>' in box
+    assert '<dt>Subject</dt><dd><a href="../m/fleet.html">Fleet</a></dd>' in box
     # Item 26: one menu for using the page: copying it, the page as data, the file on GitHub; nothing else in the box.
     menu = box[box.index('<details class="page-actions"><summary>Use this page</summary>'):]
     assert '<button type="button" class="pa-item js-only" data-copy-url="truck.md">Copy as Markdown' in menu

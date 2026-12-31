@@ -130,7 +130,7 @@
     shown = found.hits || [];
     facets.hidden = true;
     if (found.error) {
-      list.innerHTML = '<li class="muted" role="presentation" style="padding:8px 10px">Search isn\'t available here. The module pages list every term.</li>';
+      list.innerHTML = '<li class="muted" role="presentation" style="padding:8px 10px">Search isn\'t available here. The pages of the subjects list every term.</li>';
     } else if (!found.hits.length) {
       // Nothing found: the next step, not a dead end. Propose it as a new term, ask a question (the GitHub
       // forms, with the words filled in), or browse.
@@ -146,7 +146,7 @@
       list.innerHTML = '<li class="muted" role="presentation" style="padding:8px 10px">Nothing matches “' + escapeHtml(q.trim()) + '”.</li>' + propose + ask +
         '<li role="option"><a tabindex="-1" href="' + root + 'terms-by-subject.html">Browse the terms<span class="r-meta">every term, by subject</span></a></li>';
     } else {
-      const a = facet(byModule, shown.map((e) => e.module), "All modules", (v) => v);
+      const a = facet(byModule, shown.map((e) => e.module), "All subjects", (v) => v);
       const b = facet(byStatus, shown.map((e) => e.status), "Any status", STATUS);
       facets.hidden = !(a || b);
       lastShort = found.short;

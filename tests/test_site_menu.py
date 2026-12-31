@@ -25,7 +25,7 @@ def test_the_menu_marks_the_page_you_are_on(config, tmp_path):
     assert '<ul class="nav-list">' in home and '<details class="nav-menu nav-more js-only" hidden>' in home
     nav = home[home.index('<nav class="site-nav"'):home.index("</nav>")]
     assert re.findall(r'<a href="([^"]+)"', nav) == ["terms.html", "m/fleet.html", "progress.html", "recent.html"]
-    assert "The module, with its progress" in nav and "Explore</summary>" not in nav  # nothing to explore yet
+    assert "The subject, with its progress" in nav and "Explore</summary>" not in nav  # nothing to explore yet
     assert current(home) == []
     assert current((out / "m" / "fleet.html").read_text(encoding="utf-8")) == ["Fleet"]
     assert current((out / "c" / "truck.html").read_text(encoding="utf-8")) == ["Fleet"]  # a term: its module
@@ -86,11 +86,11 @@ def test_many_modules_go_under_one_menu(project_dir, tmp_path):
     home = (out / "index.html").read_text(encoding="utf-8")
     nav = home[home.index('<nav class="site-nav"'):home.index("</nav>")]
     assert '<details class="nav-menu nav-modules">' in nav
-    assert nav.count('href="m/') == 13 and "All 13 modules" in nav
+    assert nav.count('href="m/') == 13 and "All 13 subjects" in nav
     assert 'class="nav-menu-list columns"' in nav  # more than 12: in columns
     assert 'class="module-filter js-only"' in home  # the home page can filter them
     fleet = (out / "m" / "fleet.html").read_text(encoding="utf-8")
-    assert '<summary aria-current="page">Modules</summary>' in fleet
+    assert '<summary aria-current="page">Subjects</summary>' in fleet
     assert current(fleet) == ["Fleet"]  # and marked inside the menu
 
 

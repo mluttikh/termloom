@@ -193,6 +193,7 @@ export function render({ pages }) {
     const html = pageHtml(d, {
       V, O, href, words: true, views: true,
       home: { href: "../index.html", label: "Home" },
+      moduleWord: "Subject",
       moduleHref: (m) => `../m/${m.id}.html${d.kind === "term" || d.kind === "group" ? "" : "#classes"}`,
       history: p.history || [], historyMore: p.repo ? p.repo.history : "",
       repo: p.repo || null, file: p.file || "", source: data,

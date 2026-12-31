@@ -22,7 +22,7 @@ site:
   #          don't allow workflows to update any branch
   publishing: branch
   # the largest context pack (packs/<module>.md, get_context_pack) in bytes; a bigger module is split by branch
-  pack_size: 10000
+  pack_size: 11000
 
 # Feedback without a GitHub account: the address of your feedback bot (see feedback-bot/README.md).
 # When empty, the feedback buttons open GitHub's own issue forms.
@@ -43,11 +43,13 @@ prefixes: {}
 modules:
   - id: shipping
     title: Shipping
+    description: How goods travel to customers and back, and who takes part.
     path: vocab/shipping
     aim: ontology
     steward: "@mluttikh"
   - id: warehousing
     title: Warehousing
+    description: How goods are received, stored, picked and sent from a warehouse.
     path: vocab/warehousing
     aim: vocabulary
     steward: "@mluttikh"

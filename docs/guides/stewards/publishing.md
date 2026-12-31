@@ -8,12 +8,12 @@ minutes; the workflow's run under **Actions** shows the progress.
 
 The website has:
 
-- a top bar with the sections: **Terms**, **Modules** (a menu), **Data** and **Articles** (if there are
+- a top bar with the sections: **Terms**, **Subjects** (a menu), **Data** and **Articles** (if there are
   any), **Changes** and **Explore** (a menu with Pictures and Sources, when the project
   has them), the search box (press `/` or ⌘K; on the home page it is in the page itself) and a button for the theme (as the computer is set, light or
   dark);
-- **Terms**: every term, A to Z, with its module and the start of its definition, or *By subject*: the modules and their
-  largest subjects first, with a bar and a number for how many terms are below each;
+- **Terms**: every term, A to Z, with its subject and the start of its definition, or *By subject*: the modules and their
+  largest branches first, with a bar and a number for how many terms are below each;
 - **Changes**: the terms, classes, properties and articles changed most recently, by day and by change (in a
   preview, what the proposal changes), and [feeds](#follow-the-changes) to follow them;
 - a home page that opens with the search and the vocabulary's subjects (its modules), each with its description and four of its
@@ -28,7 +28,7 @@ The website has:
   property or individual, the module's classes), and *On this page*, which lists the page's parts and
   marks the one you are reading; on a narrow screen the tree steps aside;
 - on that page, first a card with the name, how settled it is, its short identifier (*Copy* gives the whole one), the
-  definition and its other names, and beside it the facts: the module, its steward and experts, when it changed, its codes and
+  definition and its other names, and beside it the facts: its subject, its steward and experts, when it changed, its codes and
   what it is in the standards,
   and a *Use this page* menu: copy the page as Markdown or its identifier, the page as data (Markdown,
   Turtle, JSON-LD, JSON), its file, history and edit form on GitHub and, if you turn them on
