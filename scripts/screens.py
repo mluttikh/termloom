@@ -147,7 +147,7 @@ CHECK_SITE = ["index.html", "m/{module}.html", "m/{module}/progress.html", "c/{t
               "data/logistics-mart.html", "data/logistics-mart/mart.fct_shipment.html", "progress.html", "reviews.html", "terms-by-subject.html", "feedback.html"]
 CHECK_EDITOR = ["#workspace", "#module={module}", "#table={module}", "#board={module}", "#term={term}&edit",
                 "#term={term}&read", "#term={broad}&read", "#articles={module}", "#articletodo", "#settings",
-                "#newproperty={module}", "#module={module} n", "#term={term}&read /"]  # then a key: n the + New term panel, / the palette
+                "#newclass={module}", "#newproperty={module}", "#module={module} n", "#term={term}&read /"]  # then a key: n the + New term panel, / the palette
 
 CALLOUTS_JS = """(items) => {
   document.querySelectorAll('.tl-callout').forEach((e) => e.remove());
@@ -574,6 +574,34 @@ def browse(page) -> list[str]:
     return problems
 
 
+def sentences(page) -> list[str]:
+    """On a new class's form: a rule without a property can't be closed and says why; with one, Done closes it to its sentence,
+    a click opens it again, and the list of parts counts it. The same for a check."""
+    problems = []
+    for button, at, part in [("Rule", "rule-0", "Rules"), ("Check", "check-0", "Checks on data")]:
+        page.click(f".ed-add-often button:text-is('{button}')")
+        one = page.locator(f"[data-field={at}]")
+        one.locator("button:text-is('Done')").click()
+        if one.locator(".ed-said").is_visible() or not one.locator(".ed-field-msg.error").count():
+            problems.append(f"{button}: one without a property can be closed, or doesn't say what it misses")
+        search = one.locator("input").first
+        search.click()
+        search.type("a")
+        page.wait_for_selector(f"[data-field={at}] [role=option]", timeout=3000)
+        search.press("Enter")
+        one.locator("button:text-is('Done')").click()
+        if not one.locator(".ed-said").is_visible() or ":" not in one.locator(".ed-said").inner_text():
+            problems.append(f"{button}: Done doesn't close it to a sentence")
+        if f"{part}\u00a01" not in page.locator(".ed-index-mini").inner_text():
+            problems.append(f"{button}: the list of parts doesn't count it")
+        one.locator(".ed-said").click()
+        if not one.locator("button:text-is('Done')").is_visible():
+            problems.append(f"{button}: a click on the sentence doesn't open it")
+    page.click(".ed-actions button:text-is('Cancel')")  # nothing unsaved for the next page
+    page.wait_for_selector(".ed-form", state="detached")
+    return problems
+
+
 def leave_form(page) -> list[str]:
     """From a form with its page beside it to the module: that has no page beside it, so it is as wide as the window lets it."""
     page.click("#ed-tab-terms")
@@ -702,6 +730,8 @@ def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str 
             problems += [f"{at}: {p}" for p in copy_file(page)]
         if where == "editor" and width > 760 and path == f"#term={term}&edit":
             problems += [f"{at}: {p}" for p in explanations(page) + leave_form(page)]
+        if path.startswith("#newclass=") and width > 760:
+            problems += [f"{at}: {p}" for p in sentences(page)]
         if path.startswith("#newproperty="):
             problems += [f"{at}: {p}" for p in find_field(page)]
     page.close()

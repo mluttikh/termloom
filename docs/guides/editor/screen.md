@@ -28,6 +28,9 @@ It has the order of the page. *Name and definition*, *Connections* and *Status* 
 is one line that says what it holds, such as *Codes · 1 code*. Click it to open it; it stays open next time. A
 section with a problem opens by itself.
 
+The list of parts goes to a part in one click, and says how much is in it, such as *Rules 3*. It is one line below the name, which you can
+scroll sideways, and it stays in view. Hide the page beside the form in a wide window, and the list is beside the form instead.
+
 Not everything is there:
 
 - **Empty fields** are out of the way, on every form; what a definition can't do without, such as *Sources*, stays. **Add**, below the form,

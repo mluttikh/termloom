@@ -33,6 +33,10 @@ when they do.
 - **A calmer form: empty fields wait under *Add*.** The forms of classes, properties and individuals now show what the thing has, as the form of a term did. *Add*, below the
   form, replaces *+ Add field*: the fields used most are buttons (for a class: *Rule*, *Check*, *Disjoint class*, *Full definition*), and *Another field…* finds the
   others, also by everyday words. The order never changes. ⌘K also goes to a field that is out of sight, and a list opens with its first line.
+- **A calmer form: rules are sentences.** A finished rule, full definition, key, property chain, division or check shows as the sentence that says it, such as
+  *has shipper: exactly 1 Shipper*. Click it to change it, and *Done* closes it again. Checks on data now say in words what they ask, too.
+- **A calmer form: one list of parts.** Every form has it now, also that of a term, with how much is in each part. It is one line that stays in view while you scroll, or a
+  list beside the form where there is room.
 
 - **The number in a tree counts every level.** In a module's tree on the website, the number beside a term said how many terms are directly below it. It now
   counts the terms below those too. The tree in the editor has the same number.

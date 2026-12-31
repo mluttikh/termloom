@@ -51,7 +51,7 @@ export function addFieldMenu(formEl, items, form, before) {
     if (sec.tagName === "DETAILS") sec.open = true;
     close(false);
     if (hidden.size) draw(); else row.remove();
-    formEl.querySelector(":scope > .ed-index-mini")?.remove();
+    formEl.querySelector(".ed-index-mini")?.remove();
     sectionIndex();
     if (!el.querySelector("input, textarea")) { // a list: its first one, with the button in the field or in its section
       [...sec.querySelectorAll("button")].find((b) => b.textContent.startsWith("+ ") && (el.contains(b) || !b.closest(".ed-field")))?.click();

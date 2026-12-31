@@ -13,7 +13,9 @@ A rule is a line with three parts:
 2. how many: *at least one*, *only*, *exactly*, *at least*, *at most*, *is* (one particular value) or *itself*
 3. what: a class, a kind of value, or an individual
 
-Read *Means:* below it. It says in a sentence what you wrote. Is that what you meant?
+Read *Means:* below it. It says in a sentence what you wrote. Is that what you meant? Then click **Done**: only the sentence stays,
+such as *has shipper: exactly 1 Shipper*. Click the sentence to change the rule. Keys, checks, property chains and full definitions work the
+same way. One that isn't finished stays open, and *Done* says what it misses.
 
 **Mind the word *only*.** *Carries only pallets* is also true of something that carries nothing. Add *at least
 one* if there must be some.

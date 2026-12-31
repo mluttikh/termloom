@@ -7,7 +7,7 @@ import { filterRows, queryOrder, readView } from "./facets.js";
 import { rank, reason } from "./find.js";
 import { openTab } from "./inspectorview.js";
 import { addTerm, facetHash, go, inForm, itemHref, pageHash, readingKey, showChanges, termUrl, newModule } from "./nav.js";
-import { closeButton, dialog } from "./parts.js";
+import { closeButton, dialog, goToField } from "./parts.js";
 import { compact, essentials, recentlyOpened, recentName, setDensity, setView, whatsHidden } from "./prefs.js";
 import { saveOpen } from "./saving.js";
 import { load } from "./loading.js";
@@ -141,9 +141,7 @@ function toField(iri, key) {
     const el = document.querySelector(`.ed-form [data-field="${key}"]`);
     if (!el) return;
     if (el.closest("[hidden]") && editor.addField?.(key)) return; // it was empty: Add has it
-    const box = el.closest("details"); if (box) box.open = true;
-    el.scrollIntoView({ block: "center" });
-    el.querySelector("input, textarea, select")?.focus({ preventScroll: true });
+    goToField(el);
   };
   if (editor && editor.form && editor.form.iri === iri) return focus();
   inForm(iri, focus)();

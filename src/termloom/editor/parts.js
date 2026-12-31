@@ -14,31 +14,50 @@ export function cantCheck(what, command) {
     h("details", { class: "ed-details" }, h("summary", {}, "For maintainers"), "The same answer on the command line: ", h("code", {}, command)));
 }
 
-// -- a long form's sections, as links under its title -------------------------------------------------
+// -- getting around in a form -----------------------------------------------------------------------
 
-/** List a long form's sections under its title, so that "Status" or "Other languages" is one
- * click away rather than a long scroll. Runs whenever the page changes. */
+/** Put the cursor in the first box of `el` that can be seen. */
+export function focusIn(el) {
+  [...el.querySelectorAll("input:not([type=hidden]), textarea, select, .ed-said")].find((x) => x.checkVisibility() && !x.disabled)?.focus({ preventScroll: true });
+}
+
+/** Go to a field of the form: its section opens, and so does a rule that is closed to a sentence. */
+export function goToField(el) {
+  const box = el.closest("details"); if (box) box.open = true;
+  el.scrollIntoView({ block: "center" });
+  const said = el.querySelector(":scope > .ed-said:not([hidden])");
+  if (said) said.click(); else focusIn(el);
+}
+
+/** What the list of parts counts in a section. */
+const COUNTED = ".ed-rules > *, .ed-checklist > *, .ed-code-row, .ed-link-row, .ed-values > *, .ed-members > li, .ed-kept > li";
+
+/** The parts of a form as one line under its head (beside the form in a wide window), with how much is in each, so that
+ * "Status" or "Rules" is one click away rather than a long scroll. Runs whenever the page changes. */
 export function sectionIndex() {
-  const content = $("#ed-content");
-  const form = content.querySelector(":scope > .ed-form");
-  if (form?.querySelector(":scope > .ed-index-mini")) return; // already there
-  const heads = form ? [...form.querySelectorAll(":scope > .ed-section:not([hidden]) > h2, :scope > details.ed-section:not([hidden]) > summary")] : [];
+  const form = $("#ed-content").querySelector(":scope > .ed-form");
+  if (!form || form.querySelector(".ed-index-mini")) return; // already there
+  const heads = [...form.querySelectorAll(":scope > .ed-section:not([hidden]) > h2, :scope > details.ed-section:not([hidden]) > summary")];
   if (heads.length < 4) return;
   const slug = (s) => "s-" + s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const targets = heads.map((hd) => {
-    const sec = hd.closest(".ed-section");
-    const label = [...(hd.querySelector("h2") || hd).childNodes].filter((n) => !["ed-help", "ed-fold-sum", "explain"].some((c) => n.classList?.contains(c))) // not "How this works" or what it holds
-      .map((n) => n.textContent).join("").replace(/^[▸▾\s]+/, "").trim();
+  const parts = heads.map((hd) => {
+    const sec = /** @type {any} */ (hd.closest(".ed-section"));
+    const label = [...(hd.querySelector("h2, strong") || hd).childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(); // not its help
     if (!sec.id) sec.id = slug(label);
-    return { sec, label };
+    const count = h("span", { class: "muted" });
+    return { sec, count, link: h("a", { href: `#${sec.id}`, onclick: (e) => {
+      e.preventDefault();
+      if (sec.tagName === "DETAILS") sec.open = true;
+      sec.style.scrollMarginTop = `${Math.ceil((form.querySelector(".ed-form-head") || nav).getBoundingClientRect().height) + 64}px`; // what stays in view above it
+      sec.scrollIntoView({ behavior: "smooth", block: "start" });
+      focusIn(sec);
+    } }, label.replace(/ \(.+\)$/, ""), count) };
   });
-  const link = ({ sec, label }) => h("a", { href: `#${sec.id}`, onclick: (e) => {
-    e.preventDefault();
-    if (sec.tagName === "DETAILS") sec.open = true;
-    sec.scrollIntoView({ behavior: "smooth", block: "start" });
-    sec.querySelector("input, textarea, select, summary")?.focus({ preventScroll: true });
-  } }, label);
-  (form.querySelector(":scope > .ed-viewswitch") || form.querySelector(":scope > .ed-sub"))?.after(h("nav", { class: "ed-index-mini", "aria-label": "Jump to a section" }, targets.map(link)));
+  const nav = /** @type {any} */ (h("nav", { class: "ed-index-mini", "aria-label": "Parts of the form" }, parts.map((x) => x.link)));
+  nav.refresh = () => { for (const { sec, count } of parts) { const n = sec.querySelectorAll(COUNTED).length; count.textContent = n ? `\u00a0${n}` : ""; } };
+  nav.refresh();
+  const head = form.querySelector(":scope > .ed-form-head");
+  if (head) head.append(nav); else [...form.querySelectorAll(":scope > .ed-sub, :scope > .ed-form-tabs")].pop()?.after(nav);
 }
 
 /** A form's less used sections, folded to one line that says what they hold ("Codes · 1 code"): only the

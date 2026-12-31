@@ -1,11 +1,12 @@
 // The class-expression builder: a rule or full definition in words or as text (expressions.js), and the checks on
 // data (shapes.js) and inherited rules beside it.
 
-import { ExpressionError, expressionWords, facetDatatype, KEYWORDS, onlyAlone } from "./expressions.js";
-import { markDirty, updateFormState } from "./formview.js";
+import { ExpressionError, expressionWords, facetDatatype, facetWords, incomplete, KEYWORDS, onlyAlone } from "./expressions.js";
+import { markDirty as changedForm, markDirty, updateFormState } from "./formview.js";
 import { SEVERITIES } from "./shapes.js";
 import { editor, O, S, SHP } from "./state.js";
 import { NS } from "./turtle.js";
+import { focusIn } from "./parts.js";
 import { h, markActive, toast } from "./ui.js";
 import { picker, SOURCES } from "./widgets.js";
 import { an } from "./fields.js";
@@ -16,6 +17,27 @@ const HOW = { some: "at least one", only: "only", exactly: "exactly", min: "at l
 
 const COUNTED = ["exactly", "min", "max"];
 const GROUPS = { and: "all of", or: "any of" };
+
+/** One rule, key or check: a sentence that says it, which opens into its boxes on a click. `say()`: { text, note } as it is now;
+ * `whole()`: whether nothing is missing. One that isn't whole is open, and Done then says what it misses. `build(close)` makes the
+ * boxes, with the button that closes them. */
+export function sentence({ field, name, ro = false, say, whole, build }) {
+  const text = h("span", {}), note = h("span", { class: "muted small" });
+  const said = h("button", { type: "button", class: "ed-said", "aria-expanded": "false", title: ro ? "Show its parts" : "Change it" }, text, note);
+  const close = h("button", { type: "button", class: "ed-btn small", onclick: () => {
+    if (!whole()) { editor.touched?.add(field); return updateFormState(); }
+    show(false);
+    said.focus();
+  } }, ro ? "Close" : "Done");
+  const box = build(close);
+  const el = h("div", { class: "ed-one", dataset: { field, name } }, said, box);
+  const show = (open) => { said.hidden = open; box.hidden = !open; };
+  el.refresh = () => { const now = say(); text.textContent = now.text; note.textContent = now.note ? ` ${now.note}` : ""; };
+  said.onclick = () => { show(true); focusIn(box); };
+  el.refresh();
+  show(!whole());
+  return el;
+}
 
 /** A rule, or a full definition, in the class-expression builder: in words (groups of "all of" / "any of" /
  * "not", and rules of property · how many · what), or as text in Manchester syntax. Both views edit the
@@ -28,12 +50,12 @@ export function expressionBox(holder, key, { ro = false, remove = null, field = 
       ro || !remove ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": `Remove ${what}`, onclick: remove }, "Remove"));
   }
   let mode = editor.unread?.[field]?.text === undefined ? "words" : "text"; // a text with a mistake stays when the form is drawn again
-  const box = h("div", { class: "ed-expr", dataset: { field, name: `A ${what}` } });
   const body = h("div", { class: "ed-expr-body" });
   const words = h("p", { class: "ed-expr-words muted small", "aria-live": "polite" });
   const toggle = h("button", { class: "ed-btn link", type: "button", "aria-pressed": "false", title: "Write it in Manchester syntax, as in Protégé" });
-  const say = () => { words.textContent = `Means: ${expressionWords(holder[key], (v) => (v === NS.owl + "Thing" ? "thing" : O.name(v)))}.${
-    onlyAlone(holder[key], Array.isArray(holder) ? holder : [holder[key]]) ? " That is also true of one that has none." : ""}`; };
+  const means = () => ({ text: expressionWords(holder[key], (v) => (v === NS.owl + "Thing" ? "thing" : O.name(v))),
+    note: onlyAlone(holder[key], Array.isArray(holder) ? holder : [holder[key]]) ? "Also true of one that has none." : "" });
+  const say = () => { const { text, note } = means(); words.textContent = `Means: ${text}. ${note}`; };
   const changed = () => { say(); markDirty(); };
   const redraw = () => { draw(); changed(); };
   function draw() {
@@ -52,9 +74,9 @@ export function expressionBox(holder, key, { ro = false, remove = null, field = 
     draw();
   };
   draw();
-  box.append(body, h("div", { class: "ed-expr-foot" }, words, h("span", { class: "ed-expr-actions" }, toggle,
-    ro || !remove ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": `Remove ${what}`, onclick: remove }, "Remove"))));
-  return box;
+  return sentence({ field, name: `A ${what}`, ro, say: means, whole: () => !incomplete(holder[key]) && !editor.unread?.[field],
+    build: (close) => h("div", { class: "ed-expr" }, body, h("div", { class: "ed-expr-foot" }, words, h("span", { class: "ed-expr-actions" }, toggle,
+      ro || !remove ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": `Remove ${what}`, onclick: remove }, "Remove"), close))) });
 }
 
 /** One part of an expression in words; `parent[key]` is a class (a string), a group, a "not", "one of" or a rule. */
@@ -299,9 +321,21 @@ export function checksSection(form, ro, name) {
       fromRules));
 }
 
+/** A check in words: "tracking number: exactly 1, text (at most 20 characters); fails as a warning". */
+function checkWords(r) {
+  const [min, max] = [r.min, r.max].map((n) => (n === "" || n === undefined ? null : Number(n)));
+  const many = min === null && max === null ? "" : min === max ? `exactly ${min}` : max === null ? `at least ${min}` : !min ? `at most ${max}` : `${min} to ${max}`;
+  const limits = (r.limits || []).filter((x) => x.v?.v);
+  const value = !r.value ? "" : limits.length ? facetWords(r.value, limits.map((x) => [x.f, x.v.v]), (v) => O.name(v)) : O.name(r.value);
+  const parts = [many, value, r.values.length ? `one of ${r.values.map((x) => (x.t === "iri" ? O.name(x.v) : x.v)).join(", ")}` : "", r.pattern ? `matching ${r.pattern}` : ""];
+  return `${r.prop ? O.name(r.prop) : "…"}: ${parts.filter(Boolean).join(", ") || "anything"}${r.severity ? `; fails as a ${SEVERITIES[r.severity].toLowerCase()}` : ""}`;
+}
+
 /** One check: [property] at least [n] at most [n] [class or kind of value], the limits on a value, and in More: the values allowed,
  * a pattern, the message shown when data fails, and how serious it is. */
 function checkRow(r, k, ro, remove) {
+  const words = h("p", { class: "ed-expr-words muted small", "aria-live": "polite" });
+  const markDirty = () => { words.textContent = `Means: ${checkWords(r)}.`; changedForm(); };
   const del = ro ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": "Remove check", onclick: remove }, "Remove");
   if (r.fixed) {
     return h("div", { class: "ed-rule fixed", dataset: { field: `check-${k}` } }, h("span", {}, r.fixed),
@@ -339,6 +373,7 @@ function checkRow(r, k, ro, remove) {
     r.limits.forEach((x) => { x.v = { ...x.v, dt: facetDatatype(r.value, x.f) }; });
     drawAllowed();
     drawLimits();
+    markDirty();
   };
   const more = h("details", { class: "ed-check-more", open: !!(r.values.length || r.pattern || r.message || r.severity) },
     h("summary", { class: "small" }, "More"),
@@ -352,13 +387,14 @@ function checkRow(r, k, ro, remove) {
     h("label", { class: "ed-inline" }, h("span", { class: "small muted" }, "When it fails"),
       h("select", { disabled: ro, "aria-label": "How serious", onchange: (e) => { r.severity = e.target.value; markDirty(); } },
         Object.entries(SEVERITIES).map(([v, w]) => h("option", { value: v, selected: v === r.severity }, w === "Error" ? "Refuse the data (error)" : w === "Warning" ? "Warn" : "Note it")))));
-  return h("div", { class: "ed-check-row", dataset: { field: `check-${k}` } },
+  words.textContent = `Means: ${checkWords(r)}.`;
+  return sentence({ field: `check-${k}`, name: "A check", ro, say: () => ({ text: checkWords(r) }), whole: () => !!r.prop, build: (close) => h("div", { class: "ed-check-row" },
     h("div", { class: "ed-rule" },
-      h("div", { class: "ed-rule-prop" }, picker(r, "prop", { single: true, ro, source: SOURCES.property })),
+      h("div", { class: "ed-rule-prop" }, picker(r, "prop", { single: true, ro, source: SOURCES.property, onchange: () => markDirty() })),
       num("min", "at least"), num("max", "at most"),
-      h("div", { class: "ed-rule-value" }, picker(r, "value", { single: true, ro, source: SOURCES.value, onchange: newValue })),
-      del),
-    limits, more);
+      h("div", { class: "ed-rule-value" }, picker(r, "value", { single: true, ro, source: SOURCES.value, onchange: newValue }))),
+    limits, more,
+    h("div", { class: "ed-expr-foot" }, words, h("span", { class: "ed-expr-actions" }, del, close))) });
 }
 
 /** Rules of the broader classes, in words: [[owner, words]]. */

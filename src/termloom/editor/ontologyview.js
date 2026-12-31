@@ -9,7 +9,7 @@ import { dataVerdict } from "./checking.js";
 import { chips } from "./chips.js";
 import { consequences } from "./consequences.js";
 import { facetDatatype } from "./expressions.js";
-import { checksSection, expressionBox, facetRows, inheritedRules, newRule, unread } from "./expressionview.js";
+import { checksSection, expressionBox, facetRows, inheritedRules, newRule, sentence, unread } from "./expressionview.js";
 import { pictureSaving } from "./facetsview.js";
 import { an, TITLES } from "./fields.js";
 import { addFieldMenu } from "./addfield.js";
@@ -585,10 +585,11 @@ function listsField(form, key, { label, hint, source, repeat = false, what, add,
     const words = h("p", { class: "ed-expr-words muted small" });
     const update = () => { words.textContent = say(form[key][k]); }; // the picker replaces the list: read it afresh
     update();
-    return h("div", { class: "ed-expr", dataset: { field: `${prefix}-${k}` } },
+    const text = () => { const x = say(form[key][k]).replace(/^Means: /, ""); return { text: x[0].toUpperCase() + x.slice(1) }; };
+    return sentence({ field: `${prefix}-${k}`, name: `A ${what}`, ro: editor.readOnly, say: text, whole: () => form[key][k].length >= (key === "keys" ? 1 : 2), build: (close) => h("div", { class: "ed-expr" },
       h("div", { class: key === "chains" ? "ed-chain" : null }, picker(form[key], k, { ro: editor.readOnly, repeat, source, onchange: () => { update(); markDirty(); } })),
-      h("div", { class: "ed-expr-foot" }, words, editor.readOnly ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": `Remove ${what}`,
-        onclick: () => { form[key].splice(k, 1); draw(); markDirty(); } }, "Remove")));
+      h("div", { class: "ed-expr-foot" }, words, h("span", { class: "ed-expr-actions" }, editor.readOnly ? null : h("button", { class: "ed-btn link", type: "button", "aria-label": `Remove ${what}`,
+        onclick: () => { form[key].splice(k, 1); draw(); markDirty(); } }, "Remove"), close))) });
   }));
   draw();
   return h("div", { class: "ed-field", dataset: { field: key } }, h("span", {}, label), h("span", { class: "ed-hint" }, hint),

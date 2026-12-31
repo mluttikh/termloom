@@ -14,7 +14,7 @@ import { mentionsIn } from "./mentions.js";
 import { go, pageCtx, pageHash } from "./nav.js";
 import { CHARACTERISTICS } from "./ontology.js";
 import { entity, pageHtml, readyToTry, summaryHtml, usedByHtml } from "./page.js";
-import { plural, whyLink } from "./parts.js";
+import { goToField, plural, whyLink } from "./parts.js";
 import { joinsOf, plural as pluralOf, relationship, relationshipText } from "./relationships.js";
 import { editorSubject, savedNote, saveStatus, unsavedWords } from "./saving.js";
 import { dataUse, editor, isDirty, moduleTitle, O, parked, provenance, S, setState, SHP, testCards, V } from "./state.js";
@@ -318,9 +318,7 @@ export function updateFormState() {
   const fieldName = (el) => (el.querySelector(":scope > span")?.textContent || "").trim() || el.dataset.name || "a field";
   const jump = (el) => h("a", { href: "#", onclick: (e) => {
     e.preventDefault();
-    const box = el.closest("details"); if (box) box.open = true;
-    el.scrollIntoView({ block: "center" });
-    el.querySelector("input, textarea, select")?.focus({ preventScroll: true });
+    goToField(el);
   } }, fieldName(el));
   const worst = (list) => (list.some((p) => p.level === "error") ? "error" : list.some((p) => p.level === "warning") ? "warning" : "info");
   editor.problemsEl.replaceChildren(...elsewhere.map((p) => h("li", { class: p.level }, p.message, whyLink(p.rule))),
@@ -348,6 +346,7 @@ export function updateFormState() {
   if (editor.dotEl) editor.dotEl.hidden = !editor.dirty; // on its tab (secondview.js)
   saveStatus(isDirty() ? unsavedWords() : savedNote(editor.form && editor.form.iri));
   drawEffects();
+  for (const x of /** @type {NodeListOf<any>} */ (document.querySelectorAll(".ed-form :is(.ed-one, .ed-index-mini)"))) x.refresh();
   scheduleLive();
 }
 

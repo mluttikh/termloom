@@ -85,9 +85,19 @@ details.ed-fold[open] > summary .ed-fold-sum { display: none; }
 details.ed-fold > :not(summary) { margin-left: 20px; margin-right: 20px; }
 details.ed-fold[open] { padding-bottom: 16px; }
 /* A long form's sections as a compact list under the title (sectionIndex). */
-.ed-index-mini { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: -10px 0 18px; font-size: var(--text-base); }
+.ed-index-mini { display: flex; gap: 14px; padding: 8px 28px 8px 4px; font-size: var(--text-base); white-space: nowrap; overflow-x: auto; scrollbar-width: none; background: var(--bg);
+  mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); } /* the edge fades: there is more */
+.ed-form > .ed-index-mini { position: sticky; top: var(--top-h, 49px); z-index: 3; margin: 0 -4px 14px; }
+.ed-form-head > .ed-index-mini { padding-bottom: 0; }
 .ed-index-mini a { color: var(--muted); }
 .ed-index-mini a:hover { color: var(--accent); }
+/* A list beside the form where there is room for both: with the panel closed, or in a very wide window. */
+@media (min-width: 1420px) {
+  body.ed-inspector-closed .ed-form .ed-index-mini { float: right; display: grid; gap: 6px; width: 180px; margin: 0 -204px 0 0; padding: 0; white-space: normal; overflow: visible; background: none; mask-image: none; }
+}
+@media (min-width: 2400px) {
+  .ed-form .ed-index-mini { float: right; display: grid; gap: 6px; width: 180px; margin: 0 -204px 0 0; padding: 0; white-space: normal; overflow: visible; background: none; mask-image: none; }
+}
 .ed-field { display: block; margin: 0 0 14px; }
 .ed-field[hidden] { display: none; }
 .ed-field:last-child { margin-bottom: 0; }
@@ -259,6 +269,11 @@ body:has(.ed-form) .ed-toast.asks { bottom: calc(112px + var(--statusbar)); }
 .ed-rule [aria-invalid], .ed-rule:has([aria-invalid]) { border-color: var(--bad); }
 /* the class-expression builder: groups (all of / any of / not) and rules, or the same as text */
 .ed-expr { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 8px; display: grid; gap: 6px; }
+.ed-said { display: block; width: 100%; text-align: left; font: inherit; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 8px 12px; cursor: pointer; }
+.ed-said:hover { border-color: var(--control-line); background: var(--accent-soft); }
+.ed-said[hidden], .ed-expr[hidden], .ed-check-row[hidden] { display: none; }
+.ed-one > .ed-field-msg { margin: 4px 0 0; }
+.ed-check-row > .ed-expr-foot { padding: 0 8px 8px; }
 .ed-expr:has([aria-invalid]) { border-color: var(--bad); }
 .ed-expr > .ed-expr-body > .ed-rule { border: 0; padding: 0; }
 .ed-expr-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px; }
