@@ -10,7 +10,7 @@ import { asksCount, inboxItems, notInInbox, stillOpen } from "./inbox.js";
 import { load } from "./loading.js";
 import { facetHash, pageHash, renderTree, newModule } from "./nav.js";
 import { cantCheck, helpLink, whyLink } from "./parts.js";
-import { recentlyOpened, recentName, viewSwitch } from "./prefs.js";
+import { recentlyOpened, recentName } from "./prefs.js";
 import { aimOf, B, canAddModule, checksRun, feedback, feedbackAll, lastHash, moduleTitle, O, S, setState, V, what } from "./state.js";
 import { $, day, h, toast } from "./ui.js";
 
@@ -139,7 +139,6 @@ export function renderInbox() {
           h("small", { class: "muted" }, ` · ${S.aims ? S.aims[aimOf(m.id)].toLowerCase() + ", " : ""}${counts[m.id] || 0} terms${O.classes(m.id).length ? `, ${O.classes(m.id).length} classes` : ""}${m.steward ? ` · ${m.steward}` : ""}`)))),
         canAddModule() ? h("p", {}, h("button", { type: "button", class: "ed-btn link", onclick: newModule }, S.mode === "local" ? "+ New module" : "+ Ask for a new module")) : null,
         h("p", { class: "small" }, h("a", { href: "#sources" }, "Sources"), ": what definitions and articles rest on."),
-        h("h3", {}, "View"), viewSwitch(),
         h("p", { class: "small" }, h("a", { href: "#rules" }, "Rules for terms"), ": how many of each field a term may have.")))));
   drawSavedViews(saved, currentRows(checksRun && checksRun.version === V.version && checksRun.done ? checksRun.done : null));
   drawWaiting(wait);

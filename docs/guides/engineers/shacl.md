@@ -90,7 +90,7 @@ shapes:DutchName
 The rules above check the vocabulary. SHACL is just as useful for the data that uses your ontology:
 what a shipment, a roasted bean or an order must contain to be accepted. termloom calls these a
 class's **checks on data**, and the [editor](../editor/classes-and-properties.md) edits them
-on the class's form, a line per property:
+on the class's form (the first one with *Check*, beside *Add*). Each is a sentence, such as *tracking number: exactly 1, text*, which opens on a click:
 
 - the property, and how many values it needs: *at least* and *at most*;
 - the class of its values, or the kind of value (text, a number, a date, ...);

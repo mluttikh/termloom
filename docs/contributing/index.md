@@ -197,9 +197,8 @@ own.
 | **Palette** (⌘K) | Everything, including what has no button | — |
 | **Inbox** (the Workspace) | Asks of people that need someone's decision, fix or answer, each with why it's there; the checks' findings as Suggestions, a card per kind | Each finding as an item of its own; counts of findings on the Workspace button (it counts only the asks of people) |
 
-A new field or action also says whether **Essentials** shows it. Most do; one that is about the ontology, the
-files or the structure of the vocabulary goes in `ESSENTIALS_HIDES` (`prefs.js`), which is what *What's hidden*
-lists, and an action is marked *Full view* in Essentials rather than left out.
+There is one form for everybody, with no simple and full view. A new field says in `ADD_FIELDS` (`termview.js`, `ontologyview.js`) that it
+waits under *Add* while it is empty, and whether most people need it (`often`: a button). Used less often, it goes at the end of its list.
 
 A problem with a field is said beside the field; a message that must be answered is a notice at the top of the
 content; a short confirmation (with Undo) is a toast. `scripts/screens.py --check` runs a trunk test on every
@@ -392,7 +391,7 @@ now; only `setState({ editor: null })` changes which one it is. What several scr
 | --- | --- |
 | `nav.js` | The address of each page, and going there (`go`). `route()` draws the page again, `renderTree()` the sidebar |
 | `parts.js` | The dialog, menus, help links, the sections of a form |
-| `prefs.js` | Each person's choices: Essentials or Full view, density, pictures |
+| `prefs.js` | Each person's choices: density, pictures |
 | `saving.js` | The save state of the open form, your changes compared with the official version |
 | `checking.js` | Running the checks, and what they found |
 | `formview.js` | What the forms of a term and a class share: whether they changed, their problems, the preview while typing |

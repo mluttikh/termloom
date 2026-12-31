@@ -21,6 +21,9 @@ when they do.
   `termloom check` gives an error for the setting `site.network` and for a saved view of the Map. `termloom upgrade` repairs both: it takes out the setting, and makes the view a list
   of the same terms.
 
+- **The Essentials view.** The form is now calm enough for everybody: it shows what is filled in, *Used by* and *Technical details* are folded, and the rest waits under
+  *Add* or in *More actions*. Whoever chose *Essentials* gets the same form as everybody else, and has nothing to do.
+
 ### Changed
 
 - **A calmer form: words and buttons.** Below a form are now only *Save*, *Undo changes* and *More actions*, in one row. *+ Narrower term*, *+ Narrower class*
@@ -31,10 +34,11 @@ when they do.
 - **A calmer form: one kind of help.** Only a field that is empty when you open the form explains itself. *Explanations*, below the name, shows them all, with
   *How this works* at each section, and your browser remembers it. *Guide* beside it opens the documentation of the form. The question marks at words with a formal meaning stay.
 - **A calmer form: empty fields wait under *Add*.** The forms of classes, properties and individuals now show what the thing has, as the form of a term did. *Add*, below the
-  form, replaces *+ Add field*: the fields used most are buttons (for a class: *Rule*, *Check*, *Disjoint class*, *Full definition*), and *Another field…* finds the
+  form, replaces *+ Add field*: the fields used most are buttons (for a class: *Rule*, *Check*, *Disjoint with*, *Full definition*), and *Another field…* finds the
   others, also by everyday words. The order never changes. ⌘K also goes to a field that is out of sight, and a list opens with its first line.
 - **A calmer form: rules are sentences.** A finished rule, full definition, key, property chain, division or check shows as the sentence that says it, such as
   *has shipper: exactly 1 Shipper*. Click it to change it, and *Done* closes it again. Checks on data now say in words what they ask, too.
+- **A click that did nothing.** Leaving a field with a mistake shows a message, which could move a button away while you clicked it. The message now waits for the click.
 - **A calmer form: one list of parts.** Every form has it now, also that of a term, with how much is in each part. It is one line that stays in view while you scroll, or a
   list beside the form where there is room.
 

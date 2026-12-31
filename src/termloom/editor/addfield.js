@@ -107,7 +107,5 @@ export function addFieldMenu(formEl, items, form, before) {
   });
   draw();
   const row = h("div", { class: "ed-add-field", role: "group", "aria-label": "Add an empty field" }, h("strong", { class: "small" }, "Add"), often, btn, panel);
-  // The field somebody leaves may say what is wrong with it, which moves the button away before the click is over.
-  row.addEventListener("mousedown", (e) => { if (/** @type {Element} */ (e.target).closest("button")) e.preventDefault(); });
   before.before(row);
 }

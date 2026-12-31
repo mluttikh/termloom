@@ -2,7 +2,7 @@
 
 import { CHANGES_KEY, INSPECTOR_KEY, showingChanges } from "./inspectorview.js";
 import { closeButton, dialog, DOCS } from "./parts.js";
-import { compact, essentials, PICTURES_KEY, picturesOnRequest, setDensity, setView, TIPS_KEY } from "./prefs.js";
+import { compact, PICTURES_KEY, picturesOnRequest, setDensity, TIPS_KEY } from "./prefs.js";
 import { SAVE_KEY, submitAfter } from "./saving.js";
 import { B, S } from "./state.js";
 import { $, h, icon, toast } from "./ui.js";
@@ -42,8 +42,6 @@ export function renderSettings(query = "") {
       [["comfortable", "Comfortable"], ["compact", "Compact"]], compact() ? "compact" : "comfortable", (v) => setDensity(v === "compact")),
     choice("Connections picture", "Always shows the picture of what a term, class or property is connected to on its page; On request shows a Show the picture button instead. The lists under it stay.",
       [["always", "Always"], ["request", "On request"]], picturesOnRequest() ? "request" : "always", (v) => keep(PICTURES_KEY, v === "request", "request")),
-    choice("Form view", "Essentials shows the fields most people need; What's hidden lists the rest. Full shows every field and action.",
-      [["full", "Full"], ["essentials", "Essentials"]], essentials() ? "essentials" : "full", (v) => setView(v === "essentials")),
     theme !== null ? choice("Theme", "Light or dark, or as your computer is set.", [["", "As the computer"], ["light", "Light"], ["dark", "Dark"]],
       theme, (v) => window.termloomTheme(v)) : null,
   ].filter(Boolean);

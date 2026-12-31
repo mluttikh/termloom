@@ -8,7 +8,7 @@ import { rank, reason } from "./find.js";
 import { openTab } from "./inspectorview.js";
 import { addTerm, facetHash, go, inForm, itemHref, pageHash, readingKey, showChanges, termUrl, newModule } from "./nav.js";
 import { closeButton, dialog, goToField } from "./parts.js";
-import { compact, essentials, recentlyOpened, recentName, setDensity, setView, whatsHidden } from "./prefs.js";
+import { compact, recentlyOpened, recentName, setDensity } from "./prefs.js";
 import { saveOpen } from "./saving.js";
 import { load } from "./loading.js";
 import { openSidebar } from "./sidebar.js";
@@ -109,8 +109,6 @@ function actions() {
   add("New source", () => go("newsource="), "", canWrite, { also: "add create reference book standard citation", rare: true });
   add("Settings", () => go("settings"), "", true, { also: "preferences options configuration ontology.yaml yaml density compact comfortable" });
   add(compact() ? "Comfortable rows" : "Compact rows: more terms on the screen", () => setDensity(!compact()), "", true, { also: "density dense spacing tight small", rare: true });
-  add(essentials() ? "Full view: every field and action" : "Essentials view: fewer fields and actions", () => setView(!essentials()), "", true, { also: "simple simpler advanced expert basic view mode", rare: true });
-  add("What's hidden in Essentials", whatsHidden, "", essentials(), { also: "hidden missing where", rare: true });
   if (window.termloomTheme && !window.termloomTheme.locked) {
     const theme = window.termloomTheme();
     add("Theme: light mode", () => window.termloomTheme("light"), "", theme !== "light", { also: "colours appearance", rare: true });

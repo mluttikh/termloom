@@ -17,12 +17,12 @@ import { LINK_KINDS, slugify, TEXT_FIELDS, Vocabulary } from "./model.js";
 import { addTerm, pageCtx, pageHash, renderTree, termUrl } from "./nav.js";
 import { entity, moreHtml } from "./page.js";
 import { breadcrumbs, foldSections, moreMenu, plural, renderMessage } from "./parts.js";
-import { essentials, ESSENTIALS_HIDES, remember, setView, slowWay, whatsHidden } from "./prefs.js";
+import { remember, slowWay } from "./prefs.js";
 import { answerChange, answersNote, requestNamed } from "./requestsview.js";
 import { aboutActions, formTabs, ident, kindWord, viewWords } from "./secondview.js";
 import { saveButtons, savedNote, saveThen } from "./saving.js";
 import { saveWord } from "./saveword.js";
-import { B, canWrite, editor, hasOntology, justAdded, langName, moduleOf, O, parked, pendingAction, S,
+import { B, canWrite, editor, justAdded, langName, moduleOf, O, parked, pendingAction, S,
   setAnswers, setState, V } from "./state.js";
 import { termsAbove } from "./twoviews.js";
 import { $, clone, h, notice, plainError } from "./ui.js";
@@ -286,7 +286,6 @@ export function renderForm() {
           ...termActions(form.iri, (run) => run), ...aboutActions(form.iri, termUrl(editor.id))]))));
   foldSections($(".ed-form"), termSummaries(form, lang, others));
   if (!ro) addFieldMenu($(".ed-form"), ADD_FIELDS, form, detailsBox);
-  if (essentials()) essentialsForm($(".ed-form"), form, detailsBox);
   addHelp($(".ed-form"));
   trackVisits($(".ed-form"));
   const hint = $(".ed-form [data-field=status] + .ed-hint");
@@ -294,22 +293,6 @@ export function renderForm() {
   updateFormState();
   renderTree();
   if (pendingAction && !form.isNew) { const run = pendingAction; setState({ pendingAction: null }); run(); }
-}
-
-/** Essentials: the parts of the form ESSENTIALS_HIDES names are out of the way, unless they hold
- * something for this term, and a line says so, with What's hidden and the way to Full view. */
-function essentialsForm(formEl, form, detailsBox) {
-  const hid = hasOntology(form.module) && !O.classesOfTerm(form.iri).length ? [ESSENTIALS_HIDES[0][0]] : []; // its tab (secondview.js)
-  for (const sec of formEl.querySelectorAll(":scope > .ed-section")) {
-    const title = sec.querySelector(":scope > h2, :scope > summary > h2, :scope > summary > strong")?.firstChild?.textContent;
-    const hide = ESSENTIALS_HIDES.find(([, , t]) => t && t === title);
-    if (hide) { sec.hidden = true; hid.push(hide[0]); }
-  }
-  const moduleField = formEl.querySelector('[data-field="module"]');
-  if (moduleField && !form.isNew) { moduleField.hidden = true; hid.push("Module"); }
-  formEl.insertBefore(h("p", { class: "ed-ess-line muted small" }, `Essentials view: ${hid.join(", ") || "nothing here"} ${hid.length === 1 ? "is" : "are"} out of the way. `,
-    h("button", { type: "button", class: "ed-btn link small", onclick: whatsHidden }, "What's hidden"), " · ",
-    h("button", { type: "button", class: "ed-btn link small", onclick: () => setView(false) }, "Full view")), detailsBox.nextSibling);
 }
 
 /** What Add offers on a term's form (addfield.js). Sources always show: a definition without one is what asks for one. */

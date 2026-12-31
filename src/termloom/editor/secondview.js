@@ -5,7 +5,6 @@ import { an } from "./fields.js";
 import { go, itemHref, pageHash, renderTree } from "./nav.js";
 import { curie, PAGE_KINDS } from "./page.js";
 import { helpLink, renderMessage } from "./parts.js";
-import { essentials } from "./prefs.js";
 import { saveStatus, unsavedWords } from "./saving.js";
 import { canWrite, editor, hasOntology, moduleTitle, O, parked, V } from "./state.js";
 import { classesAbove, linkedWith, termsAbove, VIEW_WORDS, viewWord } from "./twoviews.js";
@@ -61,7 +60,7 @@ function openDot() {
 }
 
 /** The tabs on the form of a term, class or individual (formview.js): `ro` when it can't be changed. A term offers a class only in a
- * module with an ontology, and in Full view. */
+ * module with an ontology. */
 export function formTabs(form, name, ro) {
   const kind = VIEW_WORDS[form.kind] ? form.kind : "term";
   if (kind === "individual") return form.isNew ? null : viewTabs(kind, nameOf(form.iri), linkedWith(V, O, kind, form.iri), "", viewWord(O, form.iri));
@@ -69,7 +68,7 @@ export function formTabs(form, name, ro) {
     const from = kind === "class" ? form.term : form.forClass;
     return from ? viewTabs(kind, name, [from]) : null;
   }
-  const may = canWrite && !ro && !["deprecated", "withdrawn"].includes(form.status) && (kind === "class" || (hasOntology(form.module) && !essentials()));
+  const may = canWrite && !ro && !["deprecated", "withdrawn"].includes(form.status) && (kind === "class" || hasOntology(form.module));
   return viewTabs(kind, nameOf(form.iri), linkedWith(V, O, kind, form.iri), may ? `no${other(kind)}=${encodeURIComponent(idOf(form.iri))}` : "");
 }
 

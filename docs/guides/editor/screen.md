@@ -39,11 +39,6 @@ Not everything is there:
 - **The *Ontology* tab** is there when the module's [aim](../../concepts/pipeline.md#the-aim-of-a-module) is an
   ontology, or when it has classes. Every field of a term is there in every module.
 - **The *Sources* tab** lists what your definitions and articles rest on. [More about sources](../stewards/sources.md)
-- **Essentials or Full.** *Full* has every field and action. *Essentials* has what most people need to
-  describe a term, and leaves out *+ The class*, *Used by*, *Technical details*, the module and the *File*
-  tab. In that view, **More actions** marks merging, moving a branch, changing the identifier and deleting as
-  *Full view*. Choose under *View* on the Workspace. *What's hidden* lists it all, and ⌘K finds every action
-  in both.
 
 **The head** stays in view as you scroll. It says whether the term is published, changed or in review, and has
 its module, steward and experts. **Pending changes (2)** means that proposals of others change it too.
@@ -90,7 +85,7 @@ Open **Settings** at the right of the status bar. The box at the top finds a set
 
 - *Density*: *Compact* shows more rows in the tree, the table and the board.
 - *Connections picture*: always, or only when you click **Show the picture**.
-- *Form view*, *Layout*, *After Save*, *Show changes*, *Side panel*, and *Show the tips again*.
+- *After Save*, *Show changes*, *Side panel*, and *Show the tips again*.
 - *Theme*: light, dark, or as your computer. The website uses the same choice. `termloom edit` on your
   computer has its own.
 

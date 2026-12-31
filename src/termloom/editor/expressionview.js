@@ -301,12 +301,12 @@ export function checksSection(form, ro, name) {
   const blank = () => ({ prop: "", min: "", max: "", value: "", limits: [], values: [], pattern: "", message: "", severity: "", extra: [] });
   const draw = () => {
     box.replaceChildren(...form.checks.rows.map((r, k) => checkRow(r, k, ro, () => { form.checks.rows.splice(k, 1); draw(); markDirty(); })));
-    fromRules.hidden = ro || form.checks.rows.length > 0;
+    fromRules.hidden = ro || form.checks.rows.some((r) => r.prop || r.fixed); // an empty one, from Add, makes way for them
   };
   const fromRules = h("button", { class: "ed-btn", type: "button", onclick: () => {
     const rows = SHP.fromRules(O, form.iri || O.iriFor("class", editor.id));
     if (!rows.length) return toast("This class has no rules or properties to start from.");
-    form.checks.rows.push(...rows);
+    form.checks.rows.splice(0, form.checks.rows.length, ...rows);
     draw();
     markDirty();
   } }, "Start from the rules");

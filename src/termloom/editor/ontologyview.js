@@ -76,12 +76,12 @@ const ABOUT = [
   { name: "Other names", section: IN_NAME, field: "otherNames" },
   { name: "Comment", section: IN_NAME, field: "comments" },
 ];
-const MODELLED = { name: "Term", section: IN_NAME, field: "term" };
+const MODELLED = { name: TITLES.modelledTerm, section: IN_NAME, field: "term" };
 const OF_A_PROPERTY = [
   { name: "Characteristics", section: IN_USE, field: "characteristics", often: true,
     value: (form) => Object.entries(form.characteristics).some(([k, on]) => on && !(form.kind === "object" && HOW_MANY.includes(k))) },
-  { name: "Superproperty", section: IN_USE, field: "superproperties", often: true },
-  { name: "Inverse", section: IN_USE, field: "inverse", often: true },
+  { name: TITLES.superproperty, section: IN_USE, field: "superproperties", often: true },
+  { name: TITLES.inverse, section: IN_USE, field: "inverse", often: true },
   ...ABOUT,
   { name: "Equivalent to", section: IN_USE, field: "sameProperties" },
   { name: "Disjoint with", section: IN_USE, field: "disjointProperties" },
@@ -91,10 +91,10 @@ const ADD_FIELDS = {
   class: [
     { name: "Rule", section: "Rules", field: "rules", often: true },
     { name: "Check", section: "Checks on data (SHACL)", field: "checks", value: (form) => form.checks?.rows, often: true },
-    { name: "Disjoint class", section: IN_PLACE, field: "disjoint", often: true },
+    { name: TITLES.disjointClass, section: IN_PLACE, field: "disjoint", often: true },
     { name: "Full definition", section: "Full definition (equivalent class)", field: "defined", value: (form) => form.defined.filter((d) => !isUnder(d)), often: true },
     MODELLED, ...ABOUT,
-    { name: "Equivalent class", section: IN_PLACE, field: "equivalent" },
+    { name: TITLES.equivalentClass, section: IN_PLACE, field: "equivalent" },
     { name: "Disjoint union of", section: IN_PLACE, field: "divisions" },
     { name: "Key", section: "Keys", field: "keys" },
     { name: "Members", section: "Members", field: "valuesUnder", value: (form) => form.defined.some(isUnder) },

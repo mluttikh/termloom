@@ -14,7 +14,7 @@ list. Saving, moving, deleting and undoing work as for terms.
 | A class for another term | **+ The class**, at the top of the term's form |
 | A term for a class | **+ The term**, at the top of the class's form |
 | A property of a class | **Add a property**, under *More actions* on the class's form |
-| A member of a class | **+ Individual** on the class's form |
+| A member of a class | **+ Individual** under *Members* on the class's form. Has it no members yet? Then click *Another field…* and choose *Members* first |
 
 ## A class for a term
 
@@ -43,8 +43,10 @@ because they hold here too.
 A class with a term has the term's name and definition, and changes with them. If you give the class another name, it keeps that one. **Write a separate definition** gives it one of its own;
 **Use the term's definition** goes back. See [Terms and classes](../../concepts/terms-and-classes.md).
 
+What a class doesn't have yet, such as a rule, is beside **Add**, below the form ([more](screen.md#what-the-form-shows)).
+
 **Checks on data (SHACL)** say what data about its members must contain to be accepted, such as *tracking
-number: at least 1, at most 1, text*. *Start from the rules* drafts them from the class's rules. They are
+number: exactly 1, text*. *Start from the rules* drafts them from the class's rules. They are
 saved in `shapes/` ([more](../engineers/shacl.md#checks-on-data-for-a-class)).
 
 ## A property
@@ -54,7 +56,8 @@ the like.
 
 - *Domain* is the class that has it. *Range* is what it links to, or the kind of value. Both give conclusions
   and refuse nothing: [Domain and range](../engineers/ontology.md#domain-and-range).
-- The characteristics, such as *Transitive* and *Symmetric*, each say what they mean.
+- The characteristics, such as *Transitive* and *Symmetric*, each say what they mean. They and the next ones are beside **Add** until
+  the property has one.
 - *Inverse of*, *Equivalent to* and *Disjoint with* name other properties.
 - A *Property chain* gives properties that together imply this one: a shipment *has vehicle*, which *has
   driver*, so the shipment has that driver. A chain may use the same property twice.

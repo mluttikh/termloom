@@ -581,6 +581,9 @@ def sentences(page) -> list[str]:
     for button, at, part in [("Rule", "rule-0", "Rules"), ("Check", "check-0", "Checks on data")]:
         page.click(f".ed-add-often button:text-is('{button}')")
         one = page.locator(f"[data-field={at}]")
+        if button == "Check":  # leaving the empty check shows what it misses, which may not move the button away from the click
+            page.click("button:text-is('Start from the rules')")
+            page.wait_for_selector("#ed-toast:has-text('no rules or properties')", timeout=3000)
         one.locator("button:text-is('Done')").click()
         if one.locator(".ed-said").is_visible() or not one.locator(".ed-field-msg.error").count():
             problems.append(f"{button}: one without a property can be closed, or doesn't say what it misses")

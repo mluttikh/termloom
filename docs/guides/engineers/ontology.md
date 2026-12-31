@@ -163,7 +163,7 @@ See [`add class`](../../reference/commands.md#add-class), [`set`](../../referenc
 
 Rules (OWL restrictions) say what every member of a class has, for example that every roasted bean has
 exactly one roast date. The easiest way to add them is the [editor](../editor/rules-and-definitions.md#rules-and-full-definitions)
-(`termloom edit`). Each rule is a line: a property, how many, and what. You can also give them to
+(`termloom edit`). Each rule is a sentence, *grown in: exactly 1 Growing region*, made of a property, how many, and what. You can also give them to
 `add class` in the Manchester syntax that Protégé uses:
 
 <!-- test -->

@@ -273,13 +273,28 @@ function applyFix(fix) {
   markDirty();
 }
 
-/** A field counts as visited once focus leaves it: its errors show from then on (updateFormState). */
+/** A field counts as visited once focus leaves it: its errors show from then on (updateFormState). After a click elsewhere they wait
+ * until the click is over: a message moves what is below it, and then the click would miss its button. */
 export function trackVisits(formEl) {
   editor.touched = new Set();
+  let pressed = false, waiting = false;
+  formEl.addEventListener("pointerdown", () => {
+    pressed = true;
+    const over = new AbortController();
+    const up = () => {
+      over.abort();
+      setTimeout(() => {
+        pressed = false;
+        if (waiting && formEl.isConnected) updateFormState();
+        waiting = false;
+      });
+    };
+    for (const x of ["pointerup", "pointercancel"]) window.addEventListener(x, up, { signal: over.signal });
+  });
   formEl.addEventListener("focusout", (e) => {
     const f = e.target.closest?.("[data-field]")?.dataset.field;
     if (!editor || !editor.touched) return; // the form was left while a field had focus
-    if (f && !editor.touched.has(f)) { editor.touched.add(f); updateFormState(); }
+    if (f && !editor.touched.has(f)) { editor.touched.add(f); if (pressed) waiting = true; else updateFormState(); }
   });
 }
 

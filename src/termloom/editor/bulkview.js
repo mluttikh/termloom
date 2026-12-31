@@ -9,7 +9,6 @@ import { FIELDS } from "./fields.js";
 import { changeMembers } from "./groups.js";
 import { go } from "./nav.js";
 import { busy, closeButton, copyLink, dialog, listOf, plural } from "./parts.js";
-import { essentials, fullOnly } from "./prefs.js";
 import { commitAll, refreshChanges, saveFirst } from "./saving.js";
 import { nosText, readNos } from "./guideanswers.js";
 import { B, canWrite, dataUse, editor, guideFiles, isDirty, moduleTitle, O, S, setState, snapshotFiles, V, views, what } from "./state.js";
@@ -282,17 +281,14 @@ export function askReplace(moduleId) {
 export function termActions(v, wrap) {
   const t = V.terms.get(v);
   const live = t && !["deprecated", "withdrawn"].includes(t.status);
-  // In Essentials the structural ones stay in the menu and say where they are (fullOnly).
-  const ess = essentials();
-  const full = (label, what, run) => (ess ? { label: `${label} · Full view`, run: fullOnly(what) } : { label, run });
   return [
-    canWrite ? full("Merge into another term…", "Merging two terms", wrap(askMerge)) : null,
+    canWrite ? { label: "Merge into another term…", run: wrap(askMerge) } : null,
     canWrite && S.modules.length > 1 && V.childrenOf(v).some((k) => V.terms.get(k).module === t.module)
-      ? full("Move with its narrower terms…", "Moving a branch", wrap(askMoveBranch)) : null,
+      ? { label: "Move with its narrower terms…", run: wrap(askMoveBranch) } : null,
     canWrite && live ? { label: "Deprecate…", run: wrap(askDeprecate) } : null,
-    canWrite && live ? full("Change identifier…", "Changing the identifier", wrap(askRename)) : null,
+    canWrite && live ? { label: "Change identifier…", run: wrap(askRename) } : null,
     { label: "Copy link", run: copyLink },
-    canWrite ? { ...full("Delete term…", "Deleting a term", wrap(askDelete)), danger: !ess } : null,
+    canWrite ? { label: "Delete term…", run: wrap(askDelete), danger: true } : null,
   ];
 }
 

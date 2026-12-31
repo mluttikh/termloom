@@ -6,7 +6,6 @@ import { changed as changedWords, FIELDS, SOURCE_FIELDS } from "./fields.js";
 import { pageCtx, pageHash, readLink } from "./nav.js";
 import { entity, historyHtml, pageHtml, sourceHtml, statusBadge } from "./page.js";
 import { kindLine, whyLink } from "./parts.js";
-import { essentials } from "./prefs.js";
 import { changesNow, officially, versionState } from "./saving.js";
 import { isSuggestion } from "./backends.js";
 import { B, changed, editor, feedback, moduleOf, moduleTitle, O, S, V } from "./state.js";
@@ -65,7 +64,7 @@ export function renderInspector(v, path, { form = false } = {}) {
     return;
   }
   const open = (feedback && feedback.get(v)) || [];
-  const tabs = [...(form ? [["page", "Page"], !essentials() || formTab === "file" ? ["file", "File"] : null] : []),
+  const tabs = [...(form ? [["page", "Page"], ["file", "File"]] : []),
     ...(v ? [["checks", "Checks"], ["feedback", open.length ? `Feedback (${open.length})` : "Feedback"],
       B && B.proposals ? ["proposals", "Proposals"] : null, B && B.history && path ? ["history", "History"] : null] : [])].filter(Boolean);
   const chosen = form ? formTab : inspectorTab;

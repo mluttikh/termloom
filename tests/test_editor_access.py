@@ -203,19 +203,11 @@ def test_a_part_of_a_term_is_edited_in_place_from_read_mode():
     assert "saveOpen = () => (editor || parked[0]).save();" in APP and "editor.inline) return;" in body("updateFormState")
 
 
-def test_essentials_is_a_choice_that_says_what_it_hides():
-    """Essentials or Full (the default) is each person's choice; Essentials hides only what
-    ESSENTIALS_HIDES lists (What's hidden shows the same list), keeps a part that holds something, marks the
-    structural actions instead of leaving them out, and the palette keeps them all."""
-    assert 'localStorage.getItem(VIEW_KEY) === "essentials"' in APP
-    assert "ESSENTIALS_HIDES" in body("essentialsForm") and "ESSENTIALS_HIDES" in body("whatsHidden")
-    assert "!O.classesOfTerm(form.iri).length" in body("essentialsForm") and "!essentials()" in body("formTabs")  # the tab of a class that is there stays
-    actions = body("termActions")
-    assert "fullOnly(what)" in actions and "· Full view" in actions
-    assert "viewSwitch()" in body("renderInbox")
-    palette = body("actions")
-    for action in ("askMerge", "askRename", "askDelete", "What's hidden in Essentials"):
-        assert action in palette, action
+def test_there_is_one_form_for_everybody():
+    """No simple and full view: the structural actions are in More actions and in the palette for each person."""
+    assert "essentials()" not in APP and "Full view" not in APP
+    for action in ("askMerge", "askRename", "askDelete"):
+        assert action in body("termActions") and action in body("actions"), action
 
 
 def test_saving_can_go_on_to_checking_and_submitting():
