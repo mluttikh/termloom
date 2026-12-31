@@ -29,6 +29,7 @@ from .addresses import write_addresses
 from .article_site import INLINE_SCRIPT, SPECULATION_RULES
 from .feed import address as feed_address
 from .feed import write_feeds
+from .key_words import in_turn, key_words, named_in_definitions
 from .preview import Preview
 from .site_cache import RECORD, affected, build_state, load_record, remove_pages, save_record
 from .site_files import (
@@ -79,6 +80,9 @@ def answered_questions(results: list) -> list:
 IN_DATA = "<!--in-data-->"
 
 
+MANY_SUBJECTS = 8  # more modules than this: the home page shows them without their words, and with a filter
+
+
 @dataclass
 class Content:
     """What the pages say, worked out once per build."""
@@ -86,7 +90,7 @@ class Content:
     views: dict[URIRef, ConceptView]
     onto: dict[URIRef, OntoView]
     groups: dict[URIRef, GroupView]
-    modules: list[dict]  # {module, count, statuses, classes, properties}
+    modules: list[dict]  # {module, count, statuses, classes}
     downloads: list[dict]
     questions: dict  # module id -> the results of its competency questions
     guides: dict  # module id -> what is in it, in five steps, and what to do next (editor/guide.js)
@@ -331,9 +335,7 @@ class SiteBuilder(SiteViews):
             for v in members:
                 counts[v.status or "unknown"] = counts.get(v.status or "unknown", 0) + 1
             modules.append({"module": m, "count": len(members), "statuses": counts,
-                            "classes": sum(1 for o in onto.values() if o.is_class and o.module and o.module.id == m.id),
-                            "properties": sum(1 for o in onto.values() if not o.is_class and o.kind != "individual" and o.module and o.module.id == m.id),
-                            "individuals": sum(1 for o in onto.values() if o.kind == "individual" and o.module and o.module.id == m.id)})
+                            "classes": sum(1 for o in onto.values() if o.is_class and o.module and o.module.id == m.id)})
         downloads = write_downloads(self, self.out / "downloads")
         if extra := self.articles.download(self.out / "downloads"):
             downloads.append(extra)
@@ -347,9 +349,13 @@ class SiteBuilder(SiteViews):
     def _overview_pages(self, c: Content) -> None:
         """The home page, the terms A to Z, what changed recently, and how far the vocabulary is."""
         write_ai_readiness(self, c.ai)
-        self.render("index.html", "index.html", modules=c.modules, guides=c.guides, total=len(c.views), groups=c.groups_by_name,
-                    n_classes=len(self.classes), n_properties=len(self.properties), downloads=c.downloads,
-                    ai_score=c.ai["score"], n_articles=len(self.articles.listed("")))
+        subjects = self.subjects(c)
+        # The words to try stand under the subjects; where those show none (many) or there is one, under the search.
+        many = len(subjects) > MANY_SUBJECTS
+        examples = in_turn([x["words"] for x in subjects]) if many or len(subjects) == 1 else []
+        self.render("index.html", "index.html", modules=subjects, many=many, examples=examples,
+                    total=len(c.views), groups=c.groups_by_name, n_classes=len(self.classes), n_properties=len(self.properties),
+                    downloads=c.downloads)
         self.render("terms.html", "terms.html", **self.az(c.views))
         self.render("terms-by-subject.html", "terms-by-subject.html", **self.by_subject(c.views))
         if not self.preview:  # a preview has its own Changes page: what the proposal changes
@@ -360,6 +366,19 @@ class SiteBuilder(SiteViews):
         self.render("progress.html", "progress.html", modules=c.modules, ai_score=c.ai["score"],
                     ai_modules={m["module"].id: c.ai["modules"].get(m["module"].id) for m in c.modules},
                     guides=c.guides)
+
+    def subjects(self, c: Content) -> list[dict]:
+        """Each module for the home page: {module, words: the terms to know first, all: how many there are, what}. A
+        module with only an ontology shows its classes."""
+        classes = [o for o in c.onto.values() if o.is_class]
+        of_terms, of_classes = named_in_definitions(c.views.values()), named_in_definitions(classes)
+        out = []
+        for item in c.modules:
+            m = item["module"]
+            what, everything, named = ("terms", c.views.values(), of_terms) if item["count"] else ("classes", classes, of_classes)
+            members = [v for v in everything if v.module and v.module.id == m.id]
+            out.append({"module": m, "words": key_words(members, named), "all": len(members), "what": what})
+        return out
 
     def _module_pages(self, c: Content) -> None:
         """Each module's page, the page of how far it is, and its terms as a spreadsheet."""

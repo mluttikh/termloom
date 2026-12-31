@@ -176,8 +176,9 @@ def test_the_website_shows_it(config, tmp_path):
     # Branches: Vehicle's has a term that isn't ready (Van); Driver's is ready.
     branches = page[page.index("<h2>Branches"):]
     assert "Vehicle</a> <span class=\"muted small\">1 not ready" in branches.replace("\n", "")
-    assert "ready for data and AI: 94%" in (out / "index.html").read_text()
-    overview = (out / "progress.html").read_text()  # the home page links here, not to the JSON
+    home = (out / "index.html").read_text()  # for readers: a link, no score
+    assert '<a href="progress.html">How far it is</a>' in home and "94%" not in home
+    overview = (out / "progress.html").read_text()
     assert 'href="m/fleet/progress.html">Fleet</a>' in overview and "94%" in overview
     assert 'href="fleet/progress.html"' in (out / "m" / "fleet.html").read_text()
     data = json.loads((out / "api" / "readiness.json").read_text())

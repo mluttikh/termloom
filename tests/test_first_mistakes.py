@@ -259,13 +259,14 @@ def test_waiting_says_what_is_missing(project_dir, monkeypatch, capsys):
     assert "no repository on GitHub yet" in capsys.readouterr().err
 
 
-def test_the_home_page_counts_properties_and_individuals_apart(tmp_path):
+def test_a_module_page_counts_properties_and_individuals_apart(tmp_path):
     root = tmp_path / "demo"
     shutil.copytree(DEMO, root, ignore=shutil.ignore_patterns("dist", ".termloom"))
     assert main(["-C", str(root), "build", "--out", str(tmp_path / "site")]) == 0
     import re
 
     home = (tmp_path / "site/index.html").read_text(encoding="utf-8")
-    cards = re.findall(r"· (\d+) propert(?:y|ies)", home)
-    assert sum(map(int, cards)) == int(re.search(r"<strong>(\d+)</strong> propert", home)[1])  # type: ignore[index]
-    assert re.search(r"· \d+ individuals?</p>", home)
+    pages = " ".join(p.read_text(encoding="utf-8") for p in (tmp_path / "site/m").glob("*.html"))
+    of_modules = re.findall(r"class(?:es)? and (\d+) propert(?:y|ies)", pages)
+    assert sum(map(int, of_modules)) == int(re.search(r"· (\d+) propert", home)[1])  # type: ignore[index]
+    assert re.search(r", \d+ individuals?:", pages)

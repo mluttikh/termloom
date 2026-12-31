@@ -12,6 +12,9 @@ when they do.
 
 - **Under more than one.** *Find and filter* in the editor finds the terms and classes with more than one broader one, at *Place in the hierarchy*.
 
+- **A home page for who comes to look up a word.** It opens with a large search field, and then the subjects: each module with its description and four of its terms.
+  Those are the terms that other definitions name most. The downloads, the version and the licence are at the end.
+
 ### Removed
 
 - **The Map and the Network.** Both showed the whole vocabulary as one picture, on the website and (the Map) in the editor. In a vocabulary of fifty terms or more, most names didn't
@@ -25,6 +28,9 @@ when they do.
   *Add* or in *More actions*. Whoever chose *Essentials* gets the same form as everybody else, and has nothing to do.
 
 ### Changed
+
+- **Counts and scores are off the home page.** How many terms have which status, the steward and the aim are on each module's page; the steps and the readiness for data and AI are on
+  *How far the vocabulary is*. The menu *Modules* leads there.
 
 - **A calmer form: words and buttons.** Below a form are now only *Save*, *Undo changes* and *More actions*, in one row. *+ Narrower term*, *+ Narrower class*
   and *+ Property* are in *More actions*, with the identifier to copy and the page on the website. The head of the form is two lines shorter. The definition says *needed for approval*

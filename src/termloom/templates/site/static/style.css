@@ -244,7 +244,29 @@ input[data-lpignore] + div[data-lastpass-icon-root], textarea[data-lpignore] + d
 ul.plain { list-style: none; padding: 0; }
 ul.plain li { margin: 4px 0; }
 
-/* the home page's module cards: the guide's steps as a slim bar, and a filter when there are many */
+/* The home page: the search in the page, the subjects with some of their words, and the facts at the end. */
+.home-top { max-width: 760px; }
+.home-top label { display: block; font-weight: 600; margin: 18px 0 6px; }
+.home-top .search input { padding: 13px 16px; font-size: var(--text-lg); border-radius: var(--radius); }
+.home-top .search-pop { top: calc(100% + 4px); left: 0; right: auto; width: 100%; }
+.home-words a { display: inline-block; padding: 3px 0; margin-right: 12px; }
+.home-top .home-words { margin: 8px 0 0; }
+.home-review { max-width: 760px; margin: 22px 0 0; padding: 10px 16px; background: var(--review-soft); border: 1px solid var(--review-line); border-radius: var(--radius); }
+.home-review:not(:has([data-until]:not([hidden]))) { display: none; } /* every review has ended since the page was built */
+.home-review span:not([hidden]) ~ span::before { content: "· "; }
+.subjects-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 24px 32px; margin: 0; padding: 0; list-style: none; }
+.subjects-list li { border-top: 2px solid var(--line); padding-top: 12px; }
+.subjects-list li[hidden] { display: none; }
+.subjects-list h3 { font-size: var(--text-lg); margin: 0 0 4px; }
+.subjects-list p { margin: 0 0 4px; }
+.subjects-list.many { gap: 14px 32px; }
+.subjects-list.many li { border-top-width: 1px; padding-top: 10px; }
+.subjects-list.many h3 { font-size: var(--text-md); }
+.subjects-list.many p { font-size: var(--text-base); color: var(--muted); }
+.home-facts { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--text-base); }
+.home-facts p { margin: 0 0 6px; }
+
+/* the guide's steps as a slim bar, and a filter when there are many modules (also in the editor's Workspace) */
 .step-bar { display: flex; gap: 3px; margin: 10px 0 0; padding: 0; list-style: none; }
 .step-bar li { flex: 1; height: 6px; border-radius: var(--radius-sm); background: var(--line); }
 .step-bar li.begun { background: linear-gradient(90deg, var(--accent) 50%, var(--line) 50%); }
@@ -438,9 +460,6 @@ ul.changes p { margin: 6px 0 0; }
 
 /* review campaigns */
 .nav-review .count { margin-left: 4px; }
-.rv-callout { border: 1px solid var(--review-line); background: var(--review-soft); border-radius: var(--radius); padding: 14px 20px; margin: 0 0 24px; }
-.rv-callout h2 { margin: 0 0 6px; font-size: var(--text-lg); }
-.rv-callout p { margin: 4px 0; }
 .rv-banner { border: 1px solid var(--review-line); background: var(--review-soft); border-radius: var(--radius); padding: 12px 14px; margin: 0 0 18px; }
 .rv-banner h2 { margin: 0 0 4px; font-size: var(--text-md); color: var(--review-ink); }
 .rv-banner p { margin: 0 0 8px; font-size: var(--text-base); }

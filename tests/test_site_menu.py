@@ -24,7 +24,7 @@ def test_the_menu_marks_the_page_you_are_on(config, tmp_path):
     home = (out / "index.html").read_text(encoding="utf-8")
     assert '<ul class="nav-list">' in home and '<details class="nav-menu nav-more js-only" hidden>' in home
     nav = home[home.index('<nav class="site-nav"'):home.index("</nav>")]
-    assert re.findall(r'<a href="([^"]+)"', nav) == ["terms.html", "m/fleet.html", "index.html#modules", "recent.html"]
+    assert re.findall(r'<a href="([^"]+)"', nav) == ["terms.html", "m/fleet.html", "progress.html", "recent.html"]
     assert "The module, with its progress" in nav and "Explore</summary>" not in nav  # nothing to explore yet
     assert current(home) == []
     assert current((out / "m" / "fleet.html").read_text(encoding="utf-8")) == ["Fleet"]

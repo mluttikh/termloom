@@ -144,7 +144,7 @@
           '" target="_blank" rel="noopener">Propose “' + escapeHtml(q.trim()) + '” as a new term<span class="r-meta">opens a short form on GitHub</span></a></li>'
         : "";
       list.innerHTML = '<li class="muted" role="presentation" style="padding:8px 10px">Nothing matches “' + escapeHtml(q.trim()) + '”.</li>' + propose + ask +
-        '<li role="option"><a tabindex="-1" href="' + root + 'index.html#modules">Browse the modules<span class="r-meta">every term, module by module</span></a></li>';
+        '<li role="option"><a tabindex="-1" href="' + root + 'terms-by-subject.html">Browse the terms<span class="r-meta">every term, by subject</span></a></li>';
     } else {
       const a = facet(byModule, shown.map((e) => e.module), "All modules", (v) => v);
       const b = facet(byStatus, shown.map((e) => e.status), "Any status", STATUS);
@@ -465,11 +465,11 @@
   });
 })();
 
-// ---- the home page: filter the modules -------------------------------------------------------
+// ---- the home page: filter the subjects ------------------------------------------------------
 (function () {
   const box = document.querySelector(".module-filter");
   if (!box) return;
-  const cards = [...document.querySelectorAll("#modules .card")];
+  const cards = [...document.querySelectorAll("#modules li")];
   box.addEventListener("input", () => {
     const q = box.value.trim().toLowerCase();
     for (const c of cards) c.hidden = !!q && !c.textContent.toLowerCase().includes(q);

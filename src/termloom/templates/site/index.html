@@ -1,38 +1,38 @@
 {% extends "base.html" %}
-{% from "macros.html" import step_bar %}
+{# For who comes to look up a word: the search, then the subjects with some of their words. What is for stewards (counts
+   per status, aim, steward, steps, scores) is on each module's page and on progress.html. #}
+{% set search_in_page = true %}
+{% macro words(items) %}{% for v in items %}<a href="{{ v.url }}">{{ v.label }}</a> {% endfor %}{% endmacro %}
 {% block content %}
-<section class="hero">
+<section class="home-top">
   <h1>{{ cfg.title }}</h1>
   {% if cfg.description %}<p class="lead">{{ cfg.description }}</p>{% endif %}
-  <p class="stats"><strong>{{ total }}</strong> terms in <strong>{{ cfg.modules|length }}</strong> modules{% if n_classes or n_properties %} · <strong>{{ n_classes }}</strong> classes and <strong>{{ n_properties }}</strong> properties{% endif %} · languages: {{ cfg.languages|join(", ") }}{% if n_articles %} · <a href="a/index.html"><strong>{{ n_articles }}</strong> article{{ "s" if n_articles != 1 }}</a>{% endif %}{% if ai_score is not none %} · <a href="progress.html" title="How far each module is, and the share of the checks of readiness for data and AI that pass">ready for data and AI: {{ (ai_score * 100)|round|int }}%</a>{% endif %}</p>
+  <label for="q" class="js-only">Look up a word</label>
+  {% include "search-box.html" %}
+  {% if examples %}<p class="home-words muted">For example: {{ words(examples) }}{% if modules|length == 1 %}<a href="m/{{ modules[0].module.id }}.html">all {{ modules[0].all }} {{ modules[0].what }}</a>{% endif %}</p>{% endif %}
 </section>
 
 {% if active_campaigns %}
-<section class="rv-callout">
-  <h2>Help review</h2>
-  {% for c in active_campaigns %}
-  <p data-until="{{ c.deadline.isoformat() if c.deadline else '' }}"><a href="{{ c.page }}"><strong>{{ c.title }}</strong></a> · {{ c.terms|length }} terms{% if c.deadline %} · until {{ c.deadline|day }}{% endif %}</p>
-  {% endfor %}
-</section>
+<p class="home-review"><strong>Help review:</strong>
+  {% for c in active_campaigns %}<span data-until="{{ c.deadline.isoformat() if c.deadline else '' }}"><a href="{{ c.page }}">{{ c.title }}</a>{% if c.deadline %} until {{ c.deadline|day }}{% endif %}</span>
+  {% endfor %}</p>
 {% endif %}
 
+{% if modules|length > 1 %}
 <section id="modules">
-  <h2>Modules</h2>
-  {% if modules|length > 8 %}<input type="search" class="module-filter js-only" placeholder="Filter the {{ modules|length }} modules…" aria-label="Filter the modules">{% endif %}
-  <div class="cards">
-    {% for item in modules %}
-    {% set m = item.module %}
-    <a class="card" href="m/{{ m.id }}.html">
-      <h3>{{ m.title }}</h3>
+  <h2>Subjects</h2>
+  {% if many %}<input type="search" class="module-filter js-only" placeholder="Filter the {{ modules|length }} subjects…" aria-label="Filter the subjects">{% endif %}
+  <ul class="subjects-list{% if many %} many{% endif %}">
+    {% for item in modules %}{% set m = item.module %}
+    <li>
+      <h3><a href="m/{{ m.id }}.html">{{ m.title }}</a></h3>
       {% if m.description %}<p>{{ m.description }}</p>{% endif %}
-      <p class="muted">{{ item.count }} terms{% for s, n in item.statuses|dictsort %} · {{ n }} {{ s }}{% endfor %}{% if item.classes %} · {{ item.classes }} classes{% endif %}{% if item.properties %} · {{ item.properties }} propert{{ "y" if item.properties == 1 else "ies" }}{% endif %}{% if item.individuals %} · {{ item.individuals }} individual{{ "" if item.individuals == 1 else "s" }}{% endif %}</p>
-      <p class="muted">{% set g = guides[m.id] %}Aim: <strong title="{{ aim_help[g.aim] }}">{{ aims[g.aim] | lower }}</strong>{% if m.steward %} · steward {{ m.steward }}{% endif %}</p>
-      {{ step_bar(g) }}
-    </a>
+      {% if item.words and not many %}<p class="home-words">{{ words(item.words) }}{% if item.all > item.words|length %}<a class="muted" href="m/{{ m.id }}.html">all {{ item.all }} {{ item.what }}</a>{% endif %}</p>{% endif %}
+    </li>
     {% endfor %}
-  </div>
+  </ul>
 </section>
-
+{% endif %}
 
 {% if groups %}
 <section id="groups">
@@ -45,24 +45,14 @@
 </section>
 {% endif %}
 
-<section class="two">
-  <div class="panel">
-    <h2>Something missing or wrong?</h2>
-    <p>Every term page has buttons to comment, suggest a change or propose a new term. You don't need to know anything about ontologies: describe it in your own words and the module steward takes it from there.</p>
-    <p><a href="feedback.html">How feedback works</a></p>
-  </div>
-  <div class="panel">
-    <h2>Downloads</h2>
-    <ul class="plain">
-      {% for f in downloads %}<li><a href="downloads/{{ f.name }}" download>{{ f.label }}</a> <span class="muted">{{ f.name }}</span></li>{% endfor %}
-    </ul>
-    {% if cfg.license %}
-    <p class="small">You may use them under {{ credit(cfg.license, "license") }}.</p>
-    {% endif %}
-    {% if cfg.version %}
-    <p class="small muted">The last release is version {{ cfg.version }}; these files also hold any changes made since.
-      {% if cfg.github.enabled %}<a href="{{ cfg.github.web_url }}/{{ cfg.github.repo }}/releases">Every release, with its files and notes</a>.{% endif %}</p>
-    {% endif %}
-  </div>
+<section>
+  <h2>Something missing or wrong?</h2>
+  <p>Every term page has buttons to comment or suggest a change, in your own words. <a href="feedback.html">How feedback works</a></p>
+</section>
+
+<section class="home-facts" aria-label="About this vocabulary">
+  <p>{{ total }} term{{ "s" if total != 1 }}{% if n_classes %} · {{ n_classes }} class{{ "es" if n_classes != 1 }}{% endif %}{% if n_properties %} · {{ n_properties }} propert{{ "ies" if n_properties != 1 else "y" }}{% endif %} · language{{ "s" if cfg.languages|length != 1 }}: {{ cfg.languages|join(", ") }}
+    {%- if cfg.version %} · version {{ cfg.version }}{% if cfg.github.enabled %} (<a href="{{ cfg.github.web_url }}/{{ cfg.github.repo }}/releases">every release</a>){% endif %}{% endif %} · <a href="progress.html">How far it is</a></p>
+  <p>Download{% if cfg.version %}, with any changes since version {{ cfg.version }}{% endif %}: {% for f in downloads %}<a href="downloads/{{ f.name }}" download>{{ f.label }}</a>{% if not loop.last %} · {% endif %}{% endfor %}{% if cfg.license %}. You may use them under {{ credit(cfg.license, "license") }}.{% endif %}</p>
 </section>
 {% endblock %}

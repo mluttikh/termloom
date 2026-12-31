@@ -10,13 +10,17 @@ The website has:
 
 - a top bar with the sections: **Terms**, **Modules** (a menu), **Data** and **Articles** (if there are
   any), **Changes** and **Explore** (a menu with Pictures and Sources, when the project
-  has them), the search box (press `/` or ⌘K) and a button for the theme (as the computer is set, light or
+  has them), the search box (press `/` or ⌘K; on the home page it is in the page itself) and a button for the theme (as the computer is set, light or
   dark);
 - **Terms**: every term, A to Z, with its module and the start of its definition, or *By subject*: the modules and their
   largest subjects first, with a bar and a number for how many terms are below each;
 - **Changes**: the terms, classes, properties and articles changed most recently, by day and by change (in a
   preview, what the proposal changes), and [feeds](#follow-the-changes) to follow them;
-- a home page with the modules, and a page per module with its terms as a tree;
+- a home page that opens with the search and the vocabulary's subjects (its modules), each with its description and four of its
+  terms. termloom picks the terms that the definitions of others name most, because those are the ones to know first. With
+  more than eight modules, or with one, it shows a few terms under the search instead. The downloads, the licence and the
+  version are at the end;
+- a page per module with its terms as a tree;
 - **Pictures**, when the project has saved pictures ([saved views](../editor/find.md#find-and-filter)):
   each picture on a page of its own, with an SVG file to download and the same picture as Mermaid;
 - beside the page of a term, its module's terms as a tree, opened at the term (and beside a class,

@@ -35,7 +35,7 @@
           <summary{% if nav_current.startswith("m:") %} aria-current="page"{% endif %}>Modules</summary>
           <ul class="nav-menu-list{% if cfg.modules|length > 12 %} columns{% endif %}">
             {% for m in cfg.modules %}{{ item("m/" ~ m.id ~ ".html", "m:" ~ m.id, m.title) }}{% endfor %}
-            <li class="nav-all"><a href="{{ root }}index.html#modules">{% if cfg.modules|length > 1 %}All {{ cfg.modules|length }} modules, with their progress{% else %}The module, with its progress{% endif %}</a></li>
+            <li class="nav-all"><a href="{{ root }}progress.html">{% if cfg.modules|length > 1 %}All {{ cfg.modules|length }} modules, with their progress{% else %}The module, with its progress{% endif %}</a></li>
           </ul>
         </details></li>{% if has_articles %}
         {{ item("a/index.html", "articles", "Articles") }}{% endif %}
@@ -56,18 +56,7 @@
         <ul class="nav-menu-list nav-more-list"></ul>
       </details>
     </nav>
-    <div class="search js-only">
-      <input id="q" type="search" placeholder="Search {{ "this website" if has_articles else "terms and tables" if has_data else "terms (/ or ⌘K)" }}" autocomplete="off" aria-label="Search terms{{ ", articles and tables" if has_articles and has_data else " and articles" if has_articles else " and tables" if has_data }}"
-        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="results"{% if cfg.github.enabled and not preview %}
-        data-propose="{{ cfg.github.url }}/issues/new?template=new-term.yml" data-ask="{{ cfg.github.url }}/issues/new?template=term-comment.yml"{% endif %}>
-      <div class="search-pop" hidden>
-        <div class="search-facets" hidden>
-          <select id="q-module" aria-label="Only in module"></select>
-          <select id="q-status" aria-label="Only with status"></select>
-        </div>
-        <ol id="results" class="results" role="listbox" aria-label="Search results"></ol>
-      </div>
-    </div>
+    {% if not search_in_page %}{% include "search-box.html" %}{% endif %}
     <button type="button" class="theme-toggle js-only" data-theme-now="" hidden><span data-for="">{{ icon("monitor") }}System</span><span data-for="light">{{ icon("sun") }}Light</span><span data-for="dark">{{ icon("moon") }}Dark</span></button>
   </div>
 </header>
