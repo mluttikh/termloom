@@ -28,6 +28,9 @@ when they do.
   instead of *required*, where a draft may wait for it. On your own computer, *As committed* is now *No changes*, and *not committed* is *in your files*. After adding a
   term in the panel, the message has *Open it*.
 
+- **A calmer form: one kind of help.** Only a field that is empty when you open the form explains itself. *Explanations*, below the name, shows them all, with
+  *How this works* at each section, and your browser remembers it. *Guide* beside it opens the documentation of the form. The question marks at words with a formal meaning stay.
+
 - **The number in a tree counts every level.** In a module's tree on the website, the number beside a term said how many terms are directly below it. It now
   counts the terms below those too. The tree in the editor has the same number.
 

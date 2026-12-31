@@ -24,12 +24,13 @@ On your own computer, *Save* changes the project's files, and *Changes* [propose
 
 ![The editor's form for a term: the essentials open, the other sections folded to one line](../../assets/screens/editor-form.png)
 
-**1** A section. **2** *How this works* for it. **3** Find a term, a class or an action (⌘K or `/`). **4**
+**1** A section. **2** *Explanations*, for every field. **3** Find a term, a class or an action (⌘K or `/`). **4**
 Pick a module; the tree below has its terms, from general to specific. **5** The page as the website will show
 it, as you type; the file and the checks are beside it.
 
-Do you wonder what a word on the form means? Click the question mark beside it. **How this works**, at the
-right of a section's heading, opens the guide about that section.
+**A field that is empty explains itself.** Click **Explanations**, below the name, to see what the filled ones are for as well.
+Then each section has *How this works* too, which opens the guide about it. Your browser remembers the choice. Do you wonder
+what a word means? Click the question mark beside it.
 
 ## What do you want to do?
 

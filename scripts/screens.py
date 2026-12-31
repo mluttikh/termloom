@@ -108,7 +108,7 @@ SHOTS = [
     Shot("editor-form", "editor", "#term=pallet&edit", ".ed-form",
          "The editor's form for a term: the essentials open, the other sections folded to one line.",
          [(".ed-form .ed-section > h2", "A section. The essentials are open; further down, the others are folded to one line that says what they hold."),
-          (".ed-help", "How this works: the part of the guide that explains the section.", "right"),
+          (".ed-explain-all", "Explanations: of every field, also of what is filled in.", "below"),
           ("#ed-palette-btn", "Find a term, a class or an action (⌘K or /).", "below"),
           (".ed-switch", "Pick a module; the tree below has its terms, from general to specific.", "right"),
           ("#ed-inspector .ed-tabs", "The page as the website will show it, as you type; the file and the checks are beside it.", "corner")]),
@@ -605,6 +605,22 @@ def copy_file(page) -> list[str]:
     return problems + page.evaluate(OVERFLOW_JS)
 
 
+def explanations(page) -> list[str]:
+    """On a term's form: a filled field doesn't explain itself, an empty one does, and Explanations shows them all; an
+    explanation stays as it is while somebody types."""
+    name, sources = "[data-field=label] > .ed-hint", "[data-field=sources] > .ed-hint"
+    seen = [page.is_visible(name), page.is_visible(sources)]
+    typed = page.input_value("[data-field=label] input")
+    page.fill("[data-field=label] input", "")
+    seen.append(page.is_visible(name))
+    page.fill("[data-field=label] input", typed)
+    page.click(".ed-explain-all")
+    seen += [page.is_visible(name), page.is_visible(".ed-section .ed-help")]
+    page.click(".ed-explain-all")
+    seen.append(page.is_visible(".ed-section .ed-help"))
+    return [] if seen == [False, True, False, True, True, False] else [f"the explanations on the form aren't as they should be: {seen}"]
+
+
 def find_field(page) -> list[str]:
     """On a property's form, ⌘K finds Domain and Range by the standard name and by everyday words, and goes there."""
     problems = []
@@ -679,7 +695,7 @@ def check(ctx, servers: Servers, module: str, term: str, width: int, theme: str 
         if (where, path) in [("editor", f"#term={term}&edit"), ("site", f"c/{term}.html")]:
             problems += [f"{at}: {p}" for p in copy_file(page)]
         if where == "editor" and width > 760 and path == f"#term={term}&edit":
-            problems += [f"{at}: {p}" for p in leave_form(page)]
+            problems += [f"{at}: {p}" for p in explanations(page) + leave_form(page)]
         if path.startswith("#newproperty="):
             problems += [f"{at}: {p}" for p in find_field(page)]
     page.close()

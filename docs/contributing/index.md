@@ -488,7 +488,10 @@ and individuals for which that changes.
 
 `editor/words.js` has the texts behind the question marks: what the word means, in at most 160 characters that need no
 knowledge of anything else, and its formal name. `formhelp.js` `addWords` puts them on a form that is ready, as `addHelp` does
-with *How this works*, so the forms' own code has none of it. All are closed until somebody opens them, which keeps the form calm.
+with the explanations, so the forms' own code has none of it. All are closed until somebody opens them, which keeps the form calm.
+
+What a field or a section is for, its `.ed-hint`, shows only when it was empty as the form opened (`markFilled`), or when somebody
+clicked *Explanations*. So write it where it is now, below the name of the field, and don't show or hide it in the form's own code.
 
 [The building blocks of an ontology](../concepts/building-blocks.md) starts each word with the same sentences (a test keeps them
 equal) and then has the room to explain: an example, when to use it and when not, the mistake to watch for and its repair, the formal

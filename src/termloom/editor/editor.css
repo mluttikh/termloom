@@ -648,7 +648,10 @@ html { scroll-padding-top: 64px; scroll-padding-bottom: 72px; }
 .ed-find:hover { border-color: var(--accent); }
 @media (max-width: 1000px) { .ed-find { min-width: 0; } .ed-find-more { display: none; } }
 
-/* "How this works" (app.js addHelp): always at the right of a section's heading. */
+/* The explanations on a form (formhelp.js): of what is filled in, and the guide of each section, only when somebody asks. */
+.ed-form:not(.ed-explains) :is(.ed-known, .ed-section .ed-help) { display: none; }
+.ed-sub .ed-explain-all { padding: 0 4px; margin: 0 -4px; font-weight: 400; }
+/* "How this works" (formhelp.js addHelp): always at the right of a section's heading. */
 .ed-why { font-weight: 400; white-space: nowrap; color: inherit; text-decoration: underline; }
 .ed-help { float: right; margin-left: 12px; font-size: var(--text-sm); font-weight: 400; }
 .ed-fold > summary .ed-help { float: none; margin-left: auto; }
@@ -852,7 +855,7 @@ body.ed-has-inspector.ed-inspector-closed .ed-main { grid-template-columns: 300p
 .ed-status-mark:empty { display: none; }
 /* Show changes (markChanges): a changed field has a line beside it and says what it was. */
 .ed-form-title .ed-spacer { flex: 1; }
-.ed-btn.ed-show-changes[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+.ed-btn:is(.ed-show-changes, .ed-explain-all)[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
 .ed-changes-line { margin: 4px 0 0; color: var(--muted); }
 .ed-changed { border-left: 3px solid var(--warn); padding-left: 10px; margin-left: -13px; }
 .ed-was { margin: 6px 0 0; font-size: var(--text-sm); color: var(--muted); white-space: pre-wrap; }

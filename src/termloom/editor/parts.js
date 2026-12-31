@@ -45,8 +45,10 @@ export function sectionIndex() {
  * essentials stay open. A section opens on click and stays open next time (kept in this browser), and opens
  * by itself when it has a problem (updateFormState). summaries: {section title: () => text}; the sections
  * named there are the ones folded. */
-/** Which part of termloom's guides (under DOCS) explains each section of the forms (addHelp in formhelp.js). */
+/** Which part of termloom's guides (under DOCS) explains each form, and each section of them (addHelp in formhelp.js). */
 export const HELP = {
+  "The form of a term": "guides/editor/screen/#what-the-form-shows",
+  "The form of a class": "guides/editor/classes-and-properties/",
   "Name and definition": "guides/editor/add-a-term/#the-definition-assistant",
   "How to use": "guides/stewards/usage-rules/",
   Notes: "guides/editor/describe-a-term/#notes",
@@ -72,6 +74,7 @@ export const HELP = {
   "Rules for terms": "guides/stewards/rules-for-terms/",
   "On your computer": "guides/editor/save-and-submit/#on-your-computer", // the top bar's "How to publish"
 };
+export const guide = (key) => h("a", { class: "small", href: DOCS + HELP[key], target: "_blank", rel: "noopener" }, "Guide");
 export const helpLink = (key) => (HELP[key] ? h("a", { class: "ed-help", href: DOCS + HELP[key], target: "_blank", rel: "noopener" }, "How this works") : null);
 /** Where the documentation says what a rule of the checks means, with how to repair it. */
 export const whyLink = (rule) => (rule ? [" ", h("a", { class: "ed-why", href: `${DOCS}reference/validation-rules/#${rule}`, target: "_blank", rel: "noopener",

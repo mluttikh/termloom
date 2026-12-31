@@ -1,11 +1,50 @@
 // The help on a form that is ready: the guide of each section, and what a word of it means.
 
-import { helpLink } from "./parts.js";
+import { guide, helpLink } from "./parts.js";
+import { editor } from "./state.js";
 import { h } from "./ui.js";
 import { WORDS, wordPage } from "./words.js";
 
-/** "How this works", in the same place on every section that has a guide: at the right of its heading. */
+const EXPLAIN_KEY = "termloom.editor.explanations";
+const explains = () => { try { return localStorage.getItem(EXPLAIN_KEY) === "on"; } catch { return false; } };
+
+/** The explanations of a form: below the name of a field, and at the start of a section. */
+const EXPLANATIONS = ".ed-field > span:first-child + .ed-hint, .ed-field > .ed-hint:first-child, .ed-section > :is(h2, summary) + .ed-hint";
+const holds = (box) => !!box.querySelector(".ed-chip, .ed-from-term") || [...box.querySelectorAll("input:not([type=checkbox], [type=radio]), textarea, select")].some((x) => x.value.trim());
+
+/** Only what is empty explains itself, unless the person wants all explanations. What was empty when the form opened keeps its
+ * explanation while it is open, also when the form is drawn again, so that nothing moves while somebody types. */
+function markFilled(formEl) {
+  const was = (editor.filled ||= new Map());
+  for (const hint of formEl.querySelectorAll(EXPLANATIONS)) {
+    const box = hint.parentElement, name = box.dataset.field || box.firstElementChild.textContent;
+    if (!was.has(name)) was.set(name, holds(box));
+    hint.classList.toggle("ed-known", was.get(name));
+  }
+}
+
+/** The guide of the form, and the switch for all explanations: in the line under its name. */
+function explainLine(formEl, kind) {
+  const line = formEl.querySelector(".ed-sub");
+  if (!line) return;
+  const show = (on) => {
+    formEl.classList.toggle("ed-explains", on);
+    button.setAttribute("aria-pressed", String(on));
+  };
+  const button = h("button", { type: "button", class: "ed-btn link small ed-explain-all", title: "Explain every field, also the filled ones", onclick: () => {
+    const on = !explains();
+    try { if (on) localStorage.setItem(EXPLAIN_KEY, "on"); else localStorage.removeItem(EXPLAIN_KEY); } catch { /* private mode */ }
+    show(on);
+  } }, "Explanations");
+  show(explains());
+  line.append(" · ", guide(kind ? "The form of a class" : "The form of a term"), " · ", button);
+}
+
+/** The help on a form that is ready. "How this works" is on every section that has a guide, at the right of its heading; it shows
+ * with the explanations. */
 export function addHelp(formEl, kind = "") {
+  markFilled(formEl);
+  explainLine(formEl, kind);
   for (const head of formEl.querySelectorAll(":scope > section.ed-section > h2, :scope > details.ed-fold > summary > h2")) {
     const link = helpLink(head.textContent);
     if (!link) continue;
