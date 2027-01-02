@@ -7,7 +7,7 @@ The tools of `termloom ai serve`, and what they answer. [Give AI assistants the 
 | Tool | What it answers |
 |---|---|
 | `list_modules` | The modules, with how many terms, classes, properties and individuals each has, and the data sources |
-| `search_terms` | Terms, classes, properties and individuals matching what was typed: names, other names, search-only names, identifiers and definitions, a typo allowed |
+| `search_terms` | Terms, classes, properties and individuals matching what was typed: names, other names, search-only names, codes, identifiers, definitions and usage rules, a typo in a name allowed |
 | `get_term` | One entity as its page on the website has it, the names of what it refers to, and the tables, columns and codes that hold it |
 | `traverse` | What an entity is connected to, up to three steps out: broader, narrower, related, classes, superclasses, domains, ranges and more |
 | `list_groups` | The [groups of terms](../guides/stewards/groups.md): what each is for, whether its order matters, how many members it has |

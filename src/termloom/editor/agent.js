@@ -6,7 +6,9 @@
 //   neighbours(d)                                          [{relation, key}] of one entity page (page.js entity)
 //
 // Pure.
-import { rank, reason } from "./find.js";
+import { normalize, rank, reason, words } from "./find.js";
+import { NS, compareStrings } from "./turtle.js";
+import { injection } from "./usage.js";
 
 /** The kinds an agent asks for, and the kinds of entity each covers. */
 export const KINDS = {
@@ -32,9 +34,25 @@ function* candidates(V, O, wanted) {
   for (const i of O.items.values()) if (wanted.has(i.kind)) yield [i.iri, i, describe];
 }
 
+const USAGE_NOTE = NS.cmnsav + "usageNote";
+
+/** The entities with a usage rule in which every word of `text` starts a word: somebody who asks for "height insurance" wants
+ * the rule about it, and can't know which term has it. A rule that is withheld from agents (usage.js) isn't looked in. */
+function inRules(V, O, text) {
+  const asked = words(normalize(text));
+  if (!asked.some((w) => w.length >= 3)) return [];
+  const says = (o) => {
+    if (o.t !== "lit") return false;
+    const said = words(normalize(o.v));
+    return asked.every((w) => said.some((x) => x.startsWith(w))) && !injection(o.v);
+  };
+  return [...V.terms.keys(), ...O.items.keys()].filter((v) => O.g.objects({ t: "iri", v }, USAGE_NOTE).some(says));
+}
+
 /**
  * The entities that match `text` (find.js: names, other names, identifiers, definitions, a typo allowed),
- * best first. kinds: of KINDS (all by default); statuses: the statuses to keep ("" for none set);
+ * best first. A term whose code it is, such as ROAD, comes before them: the code is all that somebody with the data has.
+ * What has it in a usage rule comes last. kinds: of KINDS (all by default); statuses: the statuses to keep ("" for none set);
  * module: a module's id. Each hit: {key, kind, status, module, tier, via: why it matched, or ""}.
  */
 export function search(V, O, text, { kinds = Object.keys(KINDS), statuses = null, module = "", limit = 10 } = {}) {
@@ -51,18 +69,27 @@ export function search(V, O, text, { kinds = Object.keys(KINDS), statuses = null
     return (!statuses || statuses.includes(x.status)) && (!module || x.module === module);
   };
   const nameOf = (key) => (V.terms.has(key) ? V.label(key) : O.name(key));
+  const code = String(text || "").trim().toLowerCase();
+  const coded = !code || !wanted.has("term") ? [] : [...V.terms.values()].filter((t) => t.codes.some((c) => c.code.toLowerCase() === code) && keep(t.iri))
+    .map((t) => ({ key: t.iri, ...info(t.iri), tier: 0, via: "its code" }));
+  const first = new Set(coded.map((x) => x.key));
   // A few more than asked for, as some may be filtered out; all of them only when too many were.
   const pick = (cap) => {
     const hits = rank(text, candidates(V, O, wanted), nameOf, cap);
-    const out = [];
+    const out = coded.slice(0, limit);
     for (const hit of hits) {
-      if (!keep(hit.key)) continue;
-      out.push({ key: hit.key, ...info(hit.key), tier: hit.tier, via: reason(hit) });
       if (out.length >= limit) break;
+      if (first.has(hit.key) || !keep(hit.key)) continue;
+      out.push({ key: hit.key, ...info(hit.key), tier: hit.tier, via: reason(hit) });
     }
     return out.length < limit && hits.length >= cap ? null : out;
   };
-  return pick(limit * 3 + 10) || pick(Infinity);
+  const out = pick(limit * 3 + 10) || pick(Infinity);
+  if (out.length >= limit) return out;
+  const there = new Set(out.map((x) => x.key));
+  const ruled = inRules(V, O, text).filter((key) => !there.has(key) && wanted.has(info(key).kind) && keep(key))
+    .sort((a, b) => compareStrings(nameOf(a), nameOf(b)) || compareStrings(a, b));
+  return [...out, ...ruled.slice(0, limit - out.length).map((key) => ({ key, ...info(key), tier: 7, via: "in a usage rule" }))];
 }
 
 /** The fields of an entity page (page.js entity) that name other entities, and the relation each is. */

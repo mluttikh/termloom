@@ -24,6 +24,11 @@ when they do.
 
 ### Fixed
 
+- **AI assistants: a code leads to its term.** `search_terms` of `termloom ai serve` also finds a term by its code, such as `ROAD`. Before, an assistant that had only the
+  code from the data found nothing, unless the word was in a name.
+- **AI assistants: search looks in usage rules too.** A rule about height insurance can be at *Access platform*. An assistant that searched for *height insurance* found nothing, and now
+  finds that term, after those with the words in a name or a definition.
+- **AI assistants: identifiers as the context pack writes them.** The pack writes `acme:parcel`, and `get_term`, `traverse` and the other tools now accept that.
 - **A new group of terms made in Protégé** comes back with `termloom convert from`, into the module of most of its terms. Before, one new group stopped everything.
 - **The address of a version opens.** The downloads name each version by an address, such as `…/def/ontology/1.0.0`, but the website had no page there. It now leads to
   the release on GitHub.
