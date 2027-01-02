@@ -495,19 +495,28 @@ def out_of_date(project, articles: list[dict], history: dict) -> dict[str, dict]
     # The identifiers that `termloom rename` left behind: a term is still the term it was under its old one.
     renamed = {old: new for old in project.data.subjects(DCTERMS.isReplacedBy, None) if is_tombstone(project.data, old)
                for new in project.data.objects(old, DCTERMS.isReplacedBy)}
-    before: dict = {}
-    for old, new in renamed.items():
-        before.setdefault(new, []).append(old)
     moved: dict[str, list[str]] = {}  # a file -> the paths it had
+    described: dict[str, list] = {}  # a file -> what it describes
+    for node, files in project.subject_files.items():
+        for f in files:
+            described.setdefault(cfg.rel(f), []).append(node)
     for module in cfg.modules:
         for old, new in renames(cfg.root, module.path.strip("/")).items():
             moved.setdefault(new, []).append(old)
+            # Before the first release a rename leaves nothing behind: the names of the files say what the identifiers were.
+            was, now = Path(old).stem, Path(new).stem
+            for node in described.get(new, []) if was != now else []:
+                if str(node).endswith(("/" + now, "#" + now)) and (then := URIRef(str(node)[:-len(now)] + was)) not in project.subject_files:
+                    renamed[then] = node
+    before: dict = {}
+    for old, new in renamed.items():
+        before.setdefault(new, []).append(old)
 
     def places(node) -> list[tuple]:
         """Where the entity may have been then: [(identifier, path)], the likeliest first."""
         out = []
         for n in (node, *before.get(node, [])):
-            file = project.file_of(n)
+            file = project.file_of(n) or project.file_of(node)
             if file is not None:
                 out += [(n, rel) for rel in (cfg.rel(file), *moved.get(cfg.rel(file), []))]
         return out

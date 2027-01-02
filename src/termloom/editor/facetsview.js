@@ -1,6 +1,6 @@
 // The list of terms, classes and properties that filters choose (facets.js), and the views saved from it.
 
-import { askAddToGroup } from "./bulkview.js";
+import { later } from "./termactions.js";
 import { currentRows, loadRules, projectChecks, ruleMeaning } from "./checking.js";
 import { facetCounts, FACETS, filterRows, queryOrder, readView, VALUE_NAMES, viewKind, viewPath,
   viewText } from "./facets.js";
@@ -106,7 +106,7 @@ export function renderFacets(state) {
     const terms = shown.filter((r) => r.kind === "term" && V.terms.has(r.key)).map((r) => r.key);
     actions.replaceChildren(...[
       h("button", { class: "ed-btn", type: "button", onclick: copyLink }, "Copy link"),
-      canWrite && B && terms.length ? h("button", { class: "ed-btn", type: "button", onclick: () => askAddToGroup(terms) },
+      canWrite && B && terms.length ? h("button", { class: "ed-btn", type: "button", onclick: () => later("askAddToGroup")(terms) },
         `Add ${terms.length === 1 ? "this term" : `these ${terms.length} terms`} to a group…`) : null,
       canWrite && B ? h("button", { class: "ed-btn", type: "button", onclick: () => saveView(false) }, st.view ? "Save as a new view…" : "Save as a view…") : null,
       canWrite && B && st.view ? h("button", { class: "ed-btn primary", type: "button", onclick: () => saveView(true) }, "Update this view") : null].filter(Boolean));

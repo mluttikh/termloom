@@ -1,11 +1,12 @@
 // Settings: this person's choices, then the project's (ontology.yaml).
 
 import { CHANGES_KEY, INSPECTOR_KEY, showingChanges } from "./inspectorview.js";
-import { closeButton, dialog, DOCS } from "./parts.js";
+import { busy, closeButton, dialog, DOCS, plural } from "./parts.js";
 import { compact, PICTURES_KEY, picturesOnRequest, setDensity, TIPS_KEY } from "./prefs.js";
-import { SAVE_KEY, submitAfter } from "./saving.js";
-import { B, S } from "./state.js";
-import { $, h, icon, toast } from "./ui.js";
+import { SAVE_KEY, saveFirst, submitAfter } from "./saving.js";
+import { B, isDirty, S } from "./state.js";
+import { $, h, icon, plainError, toast } from "./ui.js";
+import { forget } from "./undo.js";
 
 // -- Settings: this person's choices, then the project's (ontology.yaml) --------------------------------
 
@@ -59,6 +60,10 @@ export function renderSettings(query = "") {
       h("div", { class: "ed-setting-text" }, h("h3", {}, "Tips"), h("p", { class: "muted small" }, "After the third click on a button with a shortcut, a tip says the shortcut, once.")),
       h("button", { type: "button", class: "ed-btn", onclick: () => { keep(TIPS_KEY, false); toast("The tips will show again."); } }, "Show the tips again")) },
   ].filter(Boolean);
+  const address = S.mode === "local" ? { words: "web address base iri namespace prefix identifiers change refactor", el: h("div", { class: "ed-setting" },
+    h("div", { class: "ed-setting-text" }, h("h3", {}, "Web address of the identifiers"), h("p", { class: "muted small" },
+      h("code", {}, S.baseIri), Array.isArray(S.released) && !S.released.length ? " It can still change, until the first release." : " It is permanent: others may use the identifiers.")),
+    Array.isArray(S.released) && !S.released.length ? h("button", { type: "button", class: "ed-btn", onclick: askAddress }, "Change…") : null) } : null;
   const values = S.projectValues || null;
   const project = (S.settingsHelp || []).map(([key, fallback, about]) => {
     const set = values && values[key] !== undefined;
@@ -82,6 +87,7 @@ export function renderSettings(query = "") {
     };
     const groups = [...new Set(project.map((x) => x.group))];
     const parts = [section("Commonly used", "", common), section("Your editor", "Kept in this browser, for you alone.", yours),
+      address ? section("The whole vocabulary", "For everyone who works on it.", [address]) : null,
       ...groups.map((g, i) => section(i === 0 ? `This project: ${g}` : g, i === 0 ? projectNote : "", project.filter((x) => x.group === g)))];
     body.replaceChildren(...(parts.some(Boolean) ? parts.filter(Boolean) : [h("p", { class: "muted" }, `No setting matches \u201c${search.value}\u201d.`)]));
   };
@@ -93,6 +99,51 @@ export function renderSettings(query = "") {
     search, body));
   draw();
   search.focus();
+}
+
+/** Another web address for the whole vocabulary, in every file (changes/address.py): what it changes is shown first. Before the first
+ * release only, and on your own computer, as it also changes ontology.yaml. */
+export function askAddress() {
+  if (isDirty()) return saveFirst();
+  const input = h("input", { class: "ed-input", type: "url", value: S.baseIri, spellcheck: false });
+  const prefix = h("input", { class: "ed-input", value: S.prefix, spellcheck: false });
+  const summary = h("div", { role: "status" });
+  const look = h("button", { class: "ed-btn primary", type: "button" }, "See what changes");
+  let seen = false;
+  const again = () => { seen = false; look.disabled = false; look.textContent = "See what changes"; summary.replaceChildren(); };
+  for (const el of [input, prefix]) el.addEventListener("input", again);
+  look.addEventListener("click", async () => {
+    const write = seen;
+    busy(look, write ? "Changing…" : "Looking…");
+    input.disabled = prefix.disabled = true;
+    try {
+      const found = await B.address(input.value.trim(), prefix.value.trim(), write);
+      if (write) {
+        forget(sessionStorage, () => false); // what was done before names the old address
+        location.hash = "settings=address";
+        return location.reload();
+      }
+      seen = true;
+      look.textContent = `Change ${plural(found.files.length, "file")}`;
+      const outside = found.files.filter((p) => !S.modules.some((m) => p.startsWith(m.path + "/")));
+      summary.replaceChildren(h("ul", {},
+        h("li", {}, `${plural(found.files.length, "file")} change: ${found.files.length - outside.length} in the modules, and ${outside.slice(0, 6).join(", ")}${outside.length > 6 ? ` and ${outside.length - 6} more` : ""}.`),
+        h("li", {}, "Nothing stays at the old address: no release has it."),
+        found.elsewhere.map((x) => h("li", { class: "warning" }, x.replace(/`/g, "")))));
+      look.disabled = false;
+    } catch (e) {
+      summary.replaceChildren(h("ul", { class: "ed-problems" }, h("li", { class: "error" }, plainError(e))));
+      look.textContent = "See what changes";
+      look.disabled = false;
+    }
+    input.disabled = prefix.disabled = false;
+  });
+  dialog(h("h2", {}, "Change the web address"),
+    h("p", {}, "Every identifier starts with this address. The first release makes it permanent, so choose one that your organization will keep."),
+    h("label", { class: "ed-label" }, "Address, ending with / or #", input),
+    h("label", { class: "ed-label" }, "Short name in the files, such as acme in acme:pallet", prefix),
+    summary, h("div", { class: "ed-actions" }, look, closeButton()));
+  input.select();
 }
 
 /** The project's settings file as it is (ontology.yaml), with where to change it. */

@@ -120,6 +120,11 @@ export class LocalBackend {
     return (await check(r, `${method} ${path}`)).json();
   }
 
+  /** Another web address for the vocabulary: { files, elsewhere }, and with `write` also done (editing.py address). */
+  async address(address, prefix, write = false) {
+    return this.call("POST", "address", { address, prefix, write });
+  }
+
   /** A new module, as termloom add module makes it (editing.py add_module). */
   async addModule(m) {
     return this.call("POST", "module", m);

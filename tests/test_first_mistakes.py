@@ -38,6 +38,7 @@ DRY = {
     "import-sheet": [["sheet", "import", "{tmp}/sheet.csv", "--module", "shipping"]],
     "new-from-pattern": [["sheet", "fill", "container-size", "{tmp}/pattern.csv"]],
     "rename": [["rename", "pallet", "load-pallet"]],
+    "address": [["refactor", "address", "https://w3id.org/acme/def/", "--prefix", "freight"]],
     "set": [["set", "pallet", "--status", "draft", "--add", "related", "Parcel"]],
     "split": [["convert", "from", "{tmp}/edited.ttl", "--module", "shipping"]],
     "check": [["check", "--fix"], ["check", "--only", "tidy", "--fix"]],

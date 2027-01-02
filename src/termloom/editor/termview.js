@@ -4,7 +4,7 @@ import { addFieldMenu } from "./addfield.js";
 import { followedWords } from "./follow.js";
 import { SOURCES_HINT, sourceList } from "./sourcelist.js";
 import { aiBox, lookupBox } from "./aidraftview.js";
-import { termActions } from "./bulkview.js";
+import { termActions } from "./termactions.js";
 import { chipList, chips } from "./chips.js";
 import { handle as expertHandle, iriOf as expertIri, MAX_EXPERTS } from "./experts.js";
 import { TITLES } from "./fields.js";

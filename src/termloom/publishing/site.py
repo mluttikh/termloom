@@ -21,6 +21,7 @@ from ..files.config import AIM_HELP, AIMS
 from ..files.history import contributors
 from ..files.namespaces import CMNS_AV
 from ..files.project import SITE_MARKER, LoadedProject
+from ..files.released import released
 from ..files.source_files import shown_sources
 from ..model.articles import find
 from ..model.facts import cite
@@ -354,7 +355,7 @@ class SiteBuilder(SiteViews):
         # The words to try stand under the subjects; where those show none (many) or there is one, under the search.
         many = len(subjects) > MANY_SUBJECTS
         examples = in_turn([x["words"] for x in subjects]) if many or len(subjects) == 1 else []
-        self.render("index.html", "index.html", modules=subjects, many=many, examples=examples,
+        self.render("index.html", "index.html", modules=subjects, unreleased=released(self.cfg) == [], many=many, examples=examples,
                     total=len(c.views), groups=c.groups_by_name, n_classes=len(self.classes), n_properties=len(self.properties),
                     downloads=c.downloads, articles=sorted(self.articles.listed(""), key=lambda a: a["date"], reverse=True),
                     changed=[] if self.preview else self.changed_lately(c.views, c.onto))

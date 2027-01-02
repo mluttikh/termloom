@@ -32,7 +32,7 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("title", "(required)", "The vocabulary's name, shown on the website and in issues."),
     ("description", '""', "One or two sentences about the vocabulary, shown on the website's home page."),
     ("base_iri", "(required)", "Start of every term's identifier: a term's IRI is `base_iri` + its id. Must end with "
-     "`/` or `#`. Choose it once; changing it later changes every identifier. Under "
+     "`/` or `#`. It can change until the first release, with `termloom refactor address`: that changes every file that says it. Under "
      "`site.url`, the identifiers [open in a browser](../guides/stewards/publishing.md#identifiers-that-open)."),
     ("prefix", "(required)", "Short name for `base_iri` in Turtle files and messages, such as `acme` in `acme:pallet`."),
     ("version", '""', "The version of the last release, such as `1.2.0`. `termloom release prepare` sets it; it is "
@@ -54,6 +54,8 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("publisher.url", '""', "Its address."),
     ("created", '""', "When the vocabulary was first made: a day, a month or a year, as in `2019-03-01`, `2019-03` or `2019`. A new "
      "project has the day it was made."),
+    ("published_before", "false", "Whether others could use the vocabulary before it came into termloom. Then every identifier is permanent from "
+     "the start, and not from the first release here: one that changes leaves a signpost. `termloom init --from` sets it."),
     ("languages", "[en]", "Languages of names and definitions. The first is the default; the others are "
      "translations."),
     ("prefixes", "{}", "Extra prefixes for links to other vocabularies, such as `wd: http://www.wikidata.org/entity/`."),
@@ -421,6 +423,7 @@ class Config:
     creators: list[Credit] = field(default_factory=list)  # who made it
     contributors: list[Credit] = field(default_factory=list)  # who helped
     publisher: Credit | None = None
+    published_before: bool = False  # it had users before it came into termloom (released.py)
     created: str = ""  # a day, a month or a year, as in 2019-03-01, 2019-03 or 2019
     reasoner: str = ""  # hermit or elk; "" means the Reasoner workflow skips its check
     languages: list[str] = field(default_factory=lambda: ["en"])
@@ -765,6 +768,8 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
     foundation = str(raw.get("foundation") or "").strip().lower()
     if foundation not in ("", "none", *FOUNDATIONS):
         raise ConfigError(f"foundation must be {', '.join(FOUNDATIONS)} or none, not '{foundation}'")
+    if not isinstance(before := raw.get("published_before", False), bool):
+        raise ConfigError(f"published_before must be true or false, not '{before}'")
     return Config(
         root=root,
         title=str(raw["title"]),
@@ -778,6 +783,7 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
         contributors=_people(raw.get("contributors"), "contributors"),
         publisher=_credit(raw["publisher"], "publisher", "name") if raw.get("publisher") else None,
         created=_created(raw.get("created")),
+        published_before=before,
         reasoner=reasoner,
         languages=[str(x) for x in raw.get("languages") or ["en"]],
         prefixes={str(k): str(v) for k, v in (raw.get("prefixes") or {}).items()},

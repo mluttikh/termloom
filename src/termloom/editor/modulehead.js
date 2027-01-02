@@ -1,6 +1,6 @@
 // The head of a module's page and its views: its name, the row of views, and More actions.
 
-import { askReplace } from "./bulkview.js";
+import { later } from "./termactions.js";
 import { addTerm, go } from "./nav.js";
 import { moreMenu } from "./parts.js";
 import { downloadSheet } from "./sheetview.js";
@@ -35,7 +35,7 @@ function moduleActions(id) {
   return [
     canWrite ? { label: "New group of terms", run: () => go(`newgroup=${id}`) } : null,
     { label: "Match with other vocabularies", run: () => go(`mapping=${id}`) },
-    canWrite ? { label: "Find and replace…", run: () => askReplace(id) } : null,
+    canWrite ? { label: "Find and replace…", run: () => later("askReplace")(id) } : null,
     { label: "Download for Excel", run: () => downloadSheet(id) },
     { label: "Download as CSV", run: () => downloadSheet(id, "csv") },
     canWrite ? { label: "Import a spreadsheet…", run: importSheet } : null,

@@ -3,19 +3,56 @@
 
 import { ConflictError } from "./backends.js";
 import { branchOf, deprecatePlan, mergePlan, moveBranchPlan, renamePlan, replacePlan } from "./bulk.js";
+import { answersPath, answersText } from "./answers.js";
 import { dataVerdict } from "./checking.js";
 import { usedBy, usesOf } from "./datause.js";
 import { FIELDS } from "./fields.js";
 import { changeMembers } from "./groups.js";
 import { go } from "./nav.js";
-import { busy, closeButton, copyLink, dialog, listOf, plural } from "./parts.js";
+import { busy, closeButton, dialog, listOf, plural } from "./parts.js";
 import { commitAll, refreshChanges, saveFirst } from "./saving.js";
 import { nosText, readNos } from "./guideanswers.js";
-import { B, canWrite, dataUse, editor, guideFiles, isDirty, moduleTitle, O, S, setState, snapshotFiles, V, views, what } from "./state.js";
+import { B, dataUse, editor, guideFiles, isDirty, moduleTitle, O, S, setState, snapshotFiles, V, views, what } from "./state.js";
 import { $, failed, h, toast } from "./ui.js";
 import { picker, SOURCES } from "./widgets.js";
 
-/** Merge the open term into another: it is deprecated, and everything that pointed to it points to the other. */
+/** Why an old identifier has to stay (released.js heldBy), in words. */
+const WHY_IT_STAYS = { release: "It was in a release, so others may use it.", data: "A data source uses it.", files: "Some files that can't be changed here use it.",
+  unknown: "Others may use it: it isn't known here whether it was in a release." };
+
+/** The box to keep an old identifier that nothing needs; hidden when it has to stay, or nothing is chosen yet. Ticked at first when files that the
+ * editor doesn't change name it. */
+function signpostBox(from, onchange) {
+  const box = h("input", { type: "checkbox", checked: !!(S.usedElsewhere || {})[from], onchange });
+  const el = h("label", { class: "ed-check", hidden: true }, box, " Leave a signpost at the old identifier: a deprecated entry that points to the new one");
+  return { el, get on() { return box.checked; }, show(plan) { el.hidden = !plan || !!plan.held || plan.problems.length > 0; } };
+}
+
+/** What the editor doesn't change: the files that still name the old identifier, and the command that changes them too. */
+function elsewhereLine(from, to, signpost) {
+  const files = (S.usedElsewhere || {})[from];
+  if (!files) return null;
+  const which = files.length ? `${files.slice(0, 4).join(", ")}${files.length > 4 ? " and others" : ""}` : "Example data, a question, an article or a record";
+  return h("li", { class: "warning" }, `${which} still name${files.length === 1 || !files.length ? "s" : ""} the old identifier${signpost ? "" : ", which will be gone"}. `,
+    to ? ["On your computer, ", h("code", {}, `termloom rename ${to.from} ${to.id}`), " changes ", files.length === 1 ? "it" : "them", " too, instead of this."] : "Change that yourself afterwards.");
+}
+
+/** What else names an entity by its IRI and goes along to another one, when the old one goes: saved views, the guide's answers, and the
+ * answers to data teams. Merged: a no to a question about the old term says nothing about the other. */
+function followers(from, to, { merged = false } = {}) {
+  const [a, b] = [JSON.stringify(from), JSON.stringify(to)];
+  const inText = ([, text]) => text.includes(a);
+  const swap = (text) => text.split(a).join(b);
+  const without = (nos) => Object.fromEntries(Object.entries(nos).map(([k, xs]) => [k, xs.filter((x) => !x.about.includes(from))]));
+  return {
+    views: [...views].filter(inText).map(([path, text]) => ({ path, text: swap(text) })),
+    guide: [...guideFiles].filter(inText).map(([path, text]) => ({ path, text: nosText(merged ? without(readNos(text)) : readNos(swap(text))) })), // in the order of the identifiers
+    answers: dataUse.filter((s) => Object.values(s.answers || {}).some((x) => x.term === from))
+      .map((s) => ({ path: answersPath(s.name), text: answersText(Object.fromEntries(Object.entries(s.answers).map(([k, x]) => [k, x.term === from ? { ...x, term: to } : x]))) })),
+  };
+}
+
+/** Merge the open term into another: everything that pointed to it points to the other, and it goes, or is deprecated when others may use it. */
 export function askMerge() {
   if (!editor || editor.form.isNew) return;
   if (isDirty()) return saveFirst();
@@ -25,29 +62,34 @@ export function askMerge() {
   const summary = h("div", {});
   const go_ = h("button", { class: "ed-btn primary", type: "button", disabled: true }, "Merge");
   let plan = null;
+  const box = signpostBox(from, () => update());
   const update = () => {
-    plan = choice.into ? mergePlan(V, from, choice.into) : null;
+    plan = choice.into ? mergePlan(V, from, choice.into, { signpost: box.on, data: dataUse }) : null;
+    box.show(plan);
     go_.disabled = !plan || plan.problems.length > 0;
     if (!plan) return summary.replaceChildren();
     if (plan.problems.length) return summary.replaceChildren(h("ul", { class: "ed-problems" }, plan.problems.map((p) => h("li", { class: "error" }, p))));
     const into = V.label(choice.into);
-    const others = plan.moved.filter((x) => V.terms.has(x) || O.items.has(x)).map((x) => (V.terms.has(x) ? V.label(x) : O.name(x)));
+    const others = [...new Set(plan.moved)].filter((x) => V.terms.has(x) || O.items.has(x)).map((x) => (V.terms.has(x) ? V.label(x) : O.name(x)));
     summary.replaceChildren(h("ul", {},
-      h("li", {}, `"${name}" becomes deprecated, replaced by "${into}". Its page stays, so links to it keep working.`),
+      h("li", {}, plan.signpost ? `"${name}" becomes deprecated, replaced by "${into}". Its page stays, so links to it keep working. ${WHY_IT_STAYS[plan.held] || ""}`
+        : `"${name}" goes without a trace: it was never in a release, and no data uses it.`),
+      elsewhereLine(from, null, plan.signpost),
       ...dataLines(from, into),
-      plan.names.length ? h("li", {}, `"${into}" gets its names: ${plan.names.join(", ")}.`) : null,
+      plan.names.length ? h("li", {}, `"${into}" gets its names: ${[...new Set(plan.names)].join(", ")}.`) : null,
       others.length ? h("li", {}, `${others.length === 1 ? "1 term or class" : `${others.length} terms or classes`} that referred to "${name}" now refer to "${into}": ${others.slice(0, 8).join(", ")}${others.length > 8 ? ", …" : ""}.`) : null,
       groupsLine(plan.groups, into)),
-      h("p", { class: "small muted" }, `Its definition and other fields stay on "${name}"; copy what is worth keeping to "${into}" first.`));
+      h("p", { class: "small muted" }, `Its definition and other fields ${plan.signpost ? `stay on "${name}"` : "go with it"}; copy what is worth keeping to "${into}" first.`));
   };
   go_.addEventListener("click", async () => {
     busy(go_, "Merging…");
-    if (await commitAll(plan.changes, `Merge "${name}" into "${V.label(choice.into)}"`, `Merged "${name}" into "${V.label(choice.into)}".`)) go(`term=${encodeURIComponent(V.terms.get(choice.into).id)}`);
+    const into = V.label(choice.into), also = plan.signpost ? [] : Object.values(followers(from, choice.into, { merged: true })).flat();
+    await commitAll([...plan.changes, ...also], `Merge "${name}" into "${into}"`, `Merged "${name}" into "${into}".`, { then: `term=${encodeURIComponent(V.terms.get(choice.into).id)}` });
   });
   const source = { ...SOURCES.term, find: (q) => SOURCES.term.find(q).filter((i) => i !== from) };
   dialog(h("h2", {}, `Merge "${name}" into another term`),
     h("p", {}, "Use this when two terms mean the same thing. Choose the term to keep:"),
-    picker(choice, "into", { single: true, source, onchange: update }), summary,
+    picker(choice, "into", { single: true, source, onchange: update }), summary, box.el,
     h("div", { class: "ed-actions" }, go_, closeButton()));
 }
 
@@ -146,7 +188,7 @@ export function askDeprecate() {
 }
 
 /** Change the identifier (IRI) of the open term, class, property or individual (bulk.js renamePlan): it moves to
- * the new IRI and file, and the old IRI stays as a tombstone that says where it went. */
+ * the new IRI and file. The old IRI goes, or stays as a tombstone that says where it went when others may use it. */
 export function askRename() {
   if (!editor || editor.form.isNew) return;
   if (isDirty()) return saveFirst();
@@ -155,7 +197,7 @@ export function askRename() {
   const entity = isTerm ? V.terms.get(from) : O.items.get(from);
   const kind = isTerm ? "term" : what(entity.kind);
   const name = isTerm ? V.label(from) : O.name(from);
-  const nameOf = (x) => (V.terms.has(x) ? V.label(x) : O.items.has(x) ? `the ${what(O.items.get(x).kind)} ${O.name(x)}` : x);
+  const nameOf = (x) => (V.terms.has(x) ? V.label(x) : V.groups.has(x) ? `the group ${V.groupName(x)}` : O.items.has(x) ? `the ${what(O.items.get(x).kind)} ${O.name(x)}` : x);
   const curie = (v) => {
     const best = Object.entries(S.prefixes || {}).filter(([p, ns]) => p && v.startsWith(ns) && v !== ns).sort((a, b) => b[1].length - a[1].length)[0];
     return best ? `${best[0]}:${v.slice(best[1].length)}` : v;
@@ -163,42 +205,42 @@ export function askRename() {
   const input = h("input", { class: "ed-input", value: entity.id, spellcheck: false, "aria-label": "New identifier" });
   const summary = h("div", {});
   const go_ = h("button", { class: "ed-btn primary", type: "button", disabled: true }, "Change identifier");
-  let plan = null, viewChanges = [], guideChanges = [];
+  let plan = null, also = { views: [], guide: [], answers: [] };
+  const box = signpostBox(from, () => update());
   const update = () => {
-    plan = renamePlan(V, O, from, input.value, { today: new Date().toISOString().slice(0, 10) });
+    const caseOnly = input.value.trim().toLowerCase() === entity.id.toLowerCase(); // then there is no room for a signpost
+    plan = renamePlan(V, O, from, input.value, { today: new Date().toISOString().slice(0, 10), signpost: box.on && !caseOnly, data: dataUse });
+    box.show(plan.changes.length && !caseOnly ? plan : null);
     go_.disabled = !plan.changes.length || plan.problems.length > 0;
     if (plan.problems.length) return summary.replaceChildren(h("ul", { class: "ed-problems" }, plan.problems.map((p) => h("li", { class: "error" }, p))));
     if (!plan.changes.length) return summary.replaceChildren();
-    // Saved views name entities by IRI: they follow too.
-    const [a, b] = [JSON.stringify(from), JSON.stringify(plan.to)];
-    viewChanges = [...views].filter(([, text]) => text.includes(a)).map(([path, text]) => ({ path, text: text.split(a).join(b) }));
-    // So do the guide's answers, which are kept in the order of the identifiers.
-    guideChanges = [...guideFiles].filter(([, text]) => text.includes(a)).map(([path, text]) => ({ path, text: nosText(readNos(text.split(a).join(b))) }));
+    also = followers(from, plan.to);
     const others = plan.moved.filter((x) => x !== from && x !== plan.to).map(nameOf);
     const files = plan.changes.length - 2; // besides its old and its new file
     const few = (xs) => `${xs.slice(0, 6).join(", ")}${xs.length > 6 ? ", …" : ""}`;
     summary.replaceChildren(h("ul", {},
       h("li", {}, `"${name}" gets the identifier `, h("code", {}, curie(plan.to)), ` and the file ${plan.path}.`),
-      h("li", {}, "The old identifier ", h("code", {}, curie(from)), ` stays, in ${plan.home}, as a deprecated entry that says it was renamed and points to the new one. Links, data and other ontologies that still use it can find where it went.`),
+      plan.signpost ? h("li", {}, "The old identifier ", h("code", {}, curie(from)), ` stays, in ${plan.home}, as a deprecated entry that says it was renamed and points to the new one. ${WHY_IT_STAYS[plan.held] || ""}`)
+        : h("li", {}, "The old identifier ", h("code", {}, curie(from)), " goes without a trace: it was never in a release, and no data uses it."),
+      elsewhereLine(from, { from: curie(from), id: input.value.trim() }, plan.signpost),
       ...usesOf(dataUse, from).map((u) => h("li", { class: "warning" }, `${usedBy(u)} still use${u.count === 1 ? "s" : ""} the old identifier. The data team is told about the new one when it next pulls the digest.`)),
       others.length ? h("li", {}, `${others.length === 1 ? "1 other" : `${others.length} others`} that referred to it now use the new identifier: ${few(others)}.`)
         : files > 0 ? h("li", {}, `${files === 1 ? "1 other file" : `${files} other files`} now use${files === 1 ? "s" : ""} the new identifier.`) : null,
-      viewChanges.length ? h("li", {}, `Saved views that show it follow: ${few(viewChanges.map((c) => c.path))}.`) : null,
+      also.views.length ? h("li", {}, `Saved views that show it follow: ${few(also.views.map((c) => c.path))}.`) : null,
       plan.kept.length ? h("li", { class: "warning" }, `Still use the old identifier, to change yourself: ${few([...new Set(plan.kept.map((k) => k.path))])}.`) : null),
-      h("p", { class: "small muted" }, "Data and other tools that use the old identifier should switch: the old one is no longer to be used. Example data and the queries of competency questions aren't changed here; 'termloom rename' changes those too."));
+      ...(plan.signpost ? [h("p", { class: "small muted" }, "Data and other tools that use the old identifier should switch: the old one is no longer to be used.")] : []));
   };
   input.addEventListener("input", update);
   go_.addEventListener("click", async () => {
     busy(go_, "Changing…");
     const id = input.value.trim();
-    if (await commitAll([...plan.changes, ...viewChanges, ...guideChanges], `Change the identifier of "${name}" to ${id}`, `"${name}" is now ${curie(plan.to)}.`)) {
-      go(isTerm ? `term=${encodeURIComponent(id)}` : `${entity.kind === "individual" ? "individual" : "class"}=${encodeURIComponent(id)}`);
-    }
+    await commitAll([...plan.changes, ...Object.values(also).flat()], `Change the identifier of "${name}" to ${id}`, `"${name}" is now ${curie(plan.to)}.`,
+      { then: isTerm ? `term=${encodeURIComponent(id)}` : `${entity.kind === "individual" ? "individual" : "class"}=${encodeURIComponent(id)}` });
   });
   dialog(h("h2", {}, `Change the identifier of "${name}"`),
-    h("p", {}, `The identifier is the last part of the ${kind}'s IRI and the name of its file. Others may use it already, in links, data or other ontologies: change it only when it is wrong. To change only the name people see, edit the name.`),
+    h("p", {}, `The identifier is the last part of the ${kind}'s IRI and the name of its file. The first release makes it permanent; until then it can change freely. To change only the name people see, edit the name.`),
     h("label", { class: "ed-label" }, "New identifier", input),
-    summary, h("div", { class: "ed-actions" }, go_, closeButton()));
+    summary, box.el, h("div", { class: "ed-actions" }, go_, closeButton()));
   update();
   input.select();
 }
@@ -276,22 +318,6 @@ export function askReplace(moduleId) {
   find.focus();
 }
 
-/** The actions on a term besides Save and Edit, for its More actions menu: wrap(run) turns an action that
- * needs the open form into one that works from where the menu is (Read mode opens the form first). */
-export function termActions(v, wrap) {
-  const t = V.terms.get(v);
-  const live = t && !["deprecated", "withdrawn"].includes(t.status);
-  return [
-    canWrite ? { label: "Merge into another term…", run: wrap(askMerge) } : null,
-    canWrite && S.modules.length > 1 && V.childrenOf(v).some((k) => V.terms.get(k).module === t.module)
-      ? { label: "Move with its narrower terms…", run: wrap(askMoveBranch) } : null,
-    canWrite && live ? { label: "Deprecate…", run: wrap(askDeprecate) } : null,
-    canWrite && live ? { label: "Change identifier…", run: wrap(askRename) } : null,
-    { label: "Copy link", run: copyLink },
-    canWrite ? { label: "Delete term…", run: wrap(askDelete), danger: true } : null,
-  ];
-}
-
 // -- deleting a term ---------------------------------------------------------------------------------
 
 export async function askDelete() {
@@ -311,7 +337,7 @@ export async function askDelete() {
   }
   if (!verdict.ok) {
     dlg.replaceChildren(h("h2", {}, `"${name}" can't be deleted`), h("p", {}, verdict.reason),
-      h("p", { class: "small muted" }, "Only terms that were never approved, and that no other term and no data refers to, can be deleted."),
+      h("p", { class: "small muted" }, `Only terms that were never ${S.released ? "in a release" : "approved"}, and that no other term and no data refers to, can be deleted.`),
       h("div", { class: "ed-actions" }, close("Close")));
   } else {
     const del = h("button", { class: "ed-btn primary danger", type: "button", onclick: async () => {
@@ -332,6 +358,7 @@ export async function askDelete() {
       }
     } }, "Delete");
     dlg.replaceChildren(h("h2", {}, `Delete "${name}"?`),
+      original && t.status !== "draft" && S.released ? h("p", {}, `It is ${t.status || "published"}, but it was never in a release, so it can go without a trace.`) : "",
       h("p", {}, !original ? "It is new in your changes, so this removes it completely."
         : B.kind === "github" ? "The term is removed in your changes. Until they are accepted, Undo in Your changes brings it back."
         : "The term's file is removed from your project folder. Until you commit, Undo in Your changes brings it back."),

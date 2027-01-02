@@ -124,6 +124,12 @@ export interface EditorSettings extends ProjectSettings {
   };
   /** Ask where a definition comes from, after saving one without a source. */
   askSource: boolean;
+  /** The identifiers that were in a release, which are permanent. Empty before the first release; null when that can't be said, and then every identifier counts. */
+  released: string[] | null;
+  /** When the web address of the identifiers isn't a version in Git yet: the one in the last version. Else empty, and always on the website. */
+  addressBefore: string;
+  /** The identifiers that files name which the editor doesn't change along, such as example data and questions, with those files (on the website without them). */
+  usedElsewhere: Record<string, string[]>;
   /** The outside services that the project allows. */
   lookups: {
     /** Wikidata. */

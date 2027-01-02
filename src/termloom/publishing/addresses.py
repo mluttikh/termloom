@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING
 from urllib.parse import quote, unquote
 
 from ..files.changelog import releases
+from ..files.released import tag_name
 from ..model.facts import version_iri
-from .release import tag_name
 from .site_files import source_keys, source_page
 from .site_html import sends_on
 

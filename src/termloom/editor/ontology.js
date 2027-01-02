@@ -3,6 +3,7 @@
 // Mirrors src/termloom/model/ontology.py (identifiers, datatypes in words, describe, values), consistency.py
 // (classes that can never have members) and validate.py (_individual_checks).
 
+import { heldBy } from "./released.js";
 import { schemeIri } from "./modules.js";
 import { ADAPTED, differs, termDefinitions } from "./follow.js";
 import { NS, iri, lit, bnode, parse, termKey, compareStrings } from "./turtle.js";
@@ -1004,9 +1005,11 @@ export class Ontology {
     return "";
   }
 
-  /** Can `item` be deleted? As for terms: never approved, and nothing else refers to it. */
+  /** Can `item` be deleted? As for terms: never in a release, and nothing else refers to it. */
   deletable(item, officialTexts) {
-    const status = this.officialStatus(item, officialTexts);
+    const held = heldBy(this.V, [], item.iri);
+    if (held === "release") return { ok: false, reason: `"${this.name(item.iri)}" is in a release, and others may already use it. Deprecate it instead.` };
+    const status = held && this.officialStatus(item, officialTexts);
     if (status) return { ok: false, reason: `"${this.name(item.iri)}" is ${status} in the official ontology, and others may already use it. Set its status to deprecated (or withdrawn) instead.` };
     const users = new Set();
     for (const [s] of this.g.pointingTo(iri(item.iri))) {

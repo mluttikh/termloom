@@ -2,7 +2,7 @@
 // place.
 
 import { articleSection, fillArticleSection, writeAction } from "./articleparts.js";
-import { termActions } from "./bulkview.js";
+import { termActions } from "./termactions.js";
 import { usedBy, usesOf } from "./datause.js";
 import { pictureSaving } from "./facetsview.js";
 import { dataPlaces } from "./formview.js";

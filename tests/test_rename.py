@@ -2,15 +2,19 @@
 tested in tests/js/rename.test.mjs). The other files it changes, the checks, the digest and the website."""
 
 import json
+import re
 import shutil
 from pathlib import Path
 
 import pytest
 
 from termloom.apps.cli import main
+from termloom.changes.rename import rename
 from termloom.files.config import load_config
 from termloom.files.project import load_project
+from termloom.files.released import released
 from termloom.model.engine import analyze
+from termloom.model.project_data import used_elsewhere
 from termloom.publishing.digest import make
 from termloom.publishing.site import SiteBuilder
 
@@ -86,3 +90,116 @@ def test_what_can_not_be_renamed(demo, capsys):
     assert main(["-C", str(demo), "rename", "acmeo:Pallet", "PalletUnit", "--dry-run"]) == 0
     assert "Would change 4 files" in capsys.readouterr().out
     assert not (demo / "vocab/shipping/_ontology/PalletUnit.ttl").exists()
+
+
+# -- what was never in a release goes without a trace -----------------------------------------------------------
+
+
+def git(root, *args):
+    import subprocess
+
+    return subprocess.run(["git", "-c", "user.name=Ann", "-c", "user.email=ann@example.org", *args], cwd=root, check=True,
+                          capture_output=True, text=True).stdout
+
+
+def unused(root):
+    """A project that no data source uses."""
+    config = root / "ontology.yaml"
+    config.write_text(re.sub(r"(?ms)^data:\n(?:[ #].*\n|\n)*", "", config.read_text()))
+    return root
+
+
+def tagged(root, tag="v1.0.0"):
+    git(root, "init", "-q")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "first")
+    git(root, "tag", tag)
+    return root
+
+
+def test_before_the_first_release_the_old_identifier_goes(demo, capsys):
+    unused(demo)
+    record = demo / "provenance/vocab/shipping/pallet.yaml"
+    record.parent.mkdir(parents=True)
+    record.write_text(f"- {{entity: {ACME}pallet, field: definition, lang: en, text: A flat thing., task: definition, model: m}}\n"
+                      f"- {{entity: {ACME}other, field: definition, lang: en, text: Other., task: definition, model: m}}\n")
+    (demo / "reviews/some.yaml").write_text("title: Some\nterms:\n  ids: [euro-pallet, pallet]\n")
+    assert main(["-C", str(demo), "rename", "pallet", "pallet-unit"]) == 0
+    out = capsys.readouterr().out
+    assert "vocab/shipping/pallet.ttl  (goes)" in out and "The old identifier is gone" in out
+    assert not (demo / "vocab/shipping/pallet.ttl").exists()
+    assert "skos:broader acme:pallet-unit" in (demo / "vocab/shipping/euro-pallet.ttl").read_text()
+    assert "ids: [euro-pallet, pallet-unit]" in (demo / "reviews/some.yaml").read_text()
+    assert ACME + "pallet-unit" in (demo / "provenance/vocab/shipping/pallet-unit.yaml").read_text()
+    assert ACME + "pallet" not in record.read_text() and ACME + "other" in record.read_text()
+    left = [p for p in demo.rglob("*") if p.suffix in (".ttl", ".yaml", ".json") and p.is_file() and "data-sources" not in p.parts
+            and p.parent.name != "data" and re.search(r"acme:pallet(?![\w-])|acme/def/pallet(?![\w-])", p.read_text())]
+    assert left == []
+
+
+def test_a_signpost_when_asked_for_and_when_data_uses_it(demo, capsys):
+    assert main(["-C", str(demo), "rename", "pallet", "pallet-unit"]) == 0
+    assert "a data source uses it" in capsys.readouterr().out
+    unused(demo)
+    assert main(["-C", str(demo), "rename", "euro-pallet", "epal", "--signpost"]) == 0
+    assert "dcterms:isReplacedBy acme:epal" in (demo / "vocab/shipping/euro-pallet.ttl").read_text()
+
+
+def test_only_capitals_change_before_a_release_and_git_sees_it(demo):
+    tagged(unused(demo), "first")  # not the tag of a release
+    assert main(["-C", str(demo), "rename", "pallet", "Pallet"]) == 0
+    assert "Pallet.ttl" in {p.name for p in (demo / "vocab/shipping").iterdir()}
+    assert "acme:Pallet\n" in (demo / "vocab/shipping/Pallet.ttl").read_text()
+    git(demo, "add", "-A")
+    files = git(demo, "ls-files", "vocab/shipping").split()
+    assert "vocab/shipping/Pallet.ttl" in files and "vocab/shipping/pallet.ttl" not in files
+    assert main(["-C", str(demo), "check", "--only", "tidy"]) == 0
+
+
+def test_what_was_in_a_release_stays(demo):
+    tagged(unused(demo))
+    new = demo / "vocab/shipping/roll-cage.ttl"
+    new.write_text((demo / "vocab/shipping/euro-pallet.ttl").read_text().replace("acme:euro-pallet", "acme:roll-cage"))
+    cfg = load_config(demo)
+    found = released(cfg)
+    assert ACME + "pallet" in found and ONT + "Shipment" in found and ACME + "roll-cage" not in found
+    assert rename(cfg, "pallet", "pallet-unit").held == "release"
+    assert rename(cfg, "roll-cage", "cage").signpost is False
+    # The tag of the last release isn't here, or the vocabulary had users before: nobody can say, so everything stays.
+    (demo / "ontology.yaml").write_text("version: 1.1.0\n" + (demo / "ontology.yaml").read_text())
+    assert released(load_config(demo)) is None and rename(load_config(demo), "roll-cage", "cage").held == "unknown"
+
+
+def test_no_release_yet_and_a_life_before_termloom(demo):
+    assert released(load_config(demo)) == []
+    (demo / "ontology.yaml").write_text("published_before: true\n" + (demo / "ontology.yaml").read_text())
+    assert released(load_config(demo)) is None
+
+
+def test_the_tags_of_the_repository_around_a_project_are_not_its_own(tmp_path):
+    root = tmp_path / "all" / "words"
+    shutil.copytree(DEMO, root, ignore=shutil.ignore_patterns("dist", ".termloom"))
+    tagged(root.parent)
+    assert released(load_config(root)) == []
+    config = root / "ontology.yaml"
+    config.write_text(config.read_text().replace('path: "" ', "path: words "))
+    assert released(load_config(root)) == []
+    git(root, "tag", "words-v1.0.0")
+    assert ACME + "pallet" in released(load_config(root))
+
+
+def test_the_editor_hears_what_names_an_identifier_elsewhere(demo):
+    found = used_elsewhere(load_config(demo))
+    assert found[ONT + "trackingNumber"] and "examples/shipments.ttl" in found[ONT + "trackingNumber"]
+    assert all(not files for files in used_elsewhere(load_config(demo), "github").values())
+
+
+def test_the_home_page_says_that_identifiers_can_still_change(demo, tmp_path):
+    def home(name):
+        SiteBuilder(load_project(load_config(demo)), tmp_path / name).build()
+        return (tmp_path / name / "index.html").read_text()
+
+    said = "no release yet: identifiers can still change"
+    assert said in home("one")
+    (demo / "ontology.yaml").write_text("published_before: true\n" + (demo / "ontology.yaml").read_text())
+    assert said not in home("two")

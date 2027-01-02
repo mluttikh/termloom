@@ -106,3 +106,14 @@ outside: the export formats.
   small API can stay the same while the rest changes. An export is safe to extend: it only reads.
 - **Cost:** a script that needs more has to run the command line, or ask for it. See
   [Python API](../reference/python-api.md).
+
+## 11. The first release makes an identifier permanent
+
+*2 January 2027.* Until an identifier was in a release, or a data source uses it, it can change or go without leaving anything behind. From then
+on it stays, as a deprecated entry that points to what replaced it. The web address that all identifiers start with can change until the first
+release, and not after it.
+
+- **Why:** a prototype changes its names all the time, and each change left a deprecated entry that nobody needed. Approval isn't the
+  border: a term is approved by the people who make the vocabulary, and a release is for the others.
+- **Cost:** termloom has to know what was released. It reads the files at the tags of the releases (`files/released.py`), so a copy without the
+  tags can't say, and then everything stays. A link to a page of the website from before the first release can break.

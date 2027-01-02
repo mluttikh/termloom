@@ -21,16 +21,11 @@ from pathlib import Path
 from ..files.changelog import CHANGELOG, VERSION
 from ..files.config import CONFIG_FILE, Config
 from ..files.project import LoadedProject
+from ..files.released import tag_name
 
 
 class ReleaseError(Exception):
     pass
-
-
-def tag_name(config: Config, version: str) -> str:
-    """The Git tag of a release: v1.2.0, or <folder>-v1.2.0 for a project in a folder of a repository."""
-    folder = config.github.path.strip("/").replace("/", "-")
-    return f"{folder}-v{version}" if folder else f"v{version}"
 
 
 def _key(version: str) -> tuple:

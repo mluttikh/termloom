@@ -127,7 +127,7 @@ async function main() {
 
   await connect();
   route();
-  loadRest(["module", "term", "changes", "part", "quickadd", "ontology", "group", "table", "review", "suggestion", "source", "board", "settings", "mapping", "rules", "pattern", "sheet", "workbook",
+  loadRest(["module", "term", "changes", "bulk", "part", "quickadd", "ontology", "group", "table", "review", "suggestion", "source", "board", "settings", "mapping", "rules", "pattern", "sheet", "workbook",
     ...(articlesOn() ? /** @type {["article"]} */ (["article"]) : [])]);
 }
 

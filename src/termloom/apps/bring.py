@@ -98,6 +98,7 @@ def _settings(path: Path, plan: Plan) -> None:
     if plan.publisher:
         made += f"publisher:\n  name: {yaml_text(plan.publisher.title)}\n" + (f"  url: {yaml_text(plan.publisher.url)}\n" if plan.publisher.url else "")
     put(r"^created: .*\n", f"created: {plan.created}\n" if plan.created else "# created: 2019-03-01\n")
+    put(r"^(?=# creators:\n)", "# Others used it before it came into termloom, so every identifier stays from the start.\npublished_before: true\n")
     if made:
         put(r"^# creators:\n(#   .*\n)+", made)
     if plan.license:

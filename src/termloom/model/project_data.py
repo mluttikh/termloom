@@ -64,7 +64,9 @@ def editor_settings(config: Config, mode: str, questions: dict | None = None) ->
     (termloom edit) or "github" (on the website, where this file is public). `questions`: the results of
     each module's questions (pipeline.run_questions), which the editor on the website can't run itself, for the guide."""
     from ..files.config import AIM_HELP, public_url
+    from ..files.project import address_before
     from ..files.questions import modules_with_questions
+    from ..files.released import released
     from .pipeline import for_checks
 
     gh = config.github
@@ -82,6 +84,9 @@ def editor_settings(config: Config, mode: str, questions: dict | None = None) ->
         "feedbackEndpoint": config.feedback.endpoint if config.feedback.enabled else "",
         "review": {"waitingDays": config.review.waiting_days, "escalateTo": config.review.escalate_to},
         "askSource": config.editor_ask_source,
+        "released": released(config),  # the identifiers that are permanent (released.js)
+        "addressBefore": address_before(config) if mode == "local" else "",
+        "usedElsewhere": used_elsewhere(config, mode),
         # Outside services: off unless the project switched them on (lookups in ontology.yaml).
         "lookups": {"wikidata": config.lookups.wikidata, "vocabularies": config.lookups.vocabularies,
                     "sources": config.lookups.sources},
@@ -99,6 +104,38 @@ def editor_settings(config: Config, mode: str, questions: dict | None = None) ->
         "projectValues": project_values(config) if mode == "local" else None,
         "configText": _config_text(config) if mode == "local" else None,  # Open as YAML (on GitHub: read from the repository)
     }
+
+
+def used_elsewhere(config: Config, mode: str = "local") -> dict[str, list[str]]:
+    """{identifier: the files that name it, of those the editor doesn't change when it gets another one}: example data, questions,
+    patterns, review campaigns, articles and the records of AI drafts. `termloom rename` changes them (changes/rename.py). On
+    the website (mode "github") without the names of the files."""
+    import yaml
+
+    from ..files.external import files as external_files
+    from ..files.project import iter_ttl_files
+    from ..files.released import names_in
+    from .articles import find
+    from .provenance import PROV_DIR
+
+    root, prefixes = config.root, config.all_prefixes()
+    seen = {p.resolve() for p in module_files(config)} | set(external_files(config))
+    texts = {p.relative_to(root).as_posix(): p.read_text(encoding="utf-8", errors="replace") for p in
+             [*(p for p in iter_ttl_files(root) if p.resolve() not in seen),
+              *(p for folder in ("questions", "patterns", "reviews") for p in sorted((root / folder).glob("*.y*ml"))),
+              *sorted((root / PROV_DIR).rglob("*.yaml"))]}
+    out: dict[str, list[str]] = {}
+    for path, text in {**texts, **find(config).texts}.items():
+        named = names_in(text, config, prefixes)
+        if path.startswith("reviews/"):
+            try:
+                chosen = (yaml.safe_load(text) or {}).get("terms") or {}
+                named |= {config.base_iri + str(i) for i in chosen.get("ids") or []}
+            except (yaml.YAMLError, AttributeError, TypeError):  # termloom check says so
+                pass
+        for iri in sorted(named):
+            out.setdefault(iri, []).append(path)
+    return out if mode == "local" else {iri: [] for iri in out}
 
 
 def _config_text(config: Config) -> str | None:

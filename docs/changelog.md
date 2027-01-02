@@ -20,10 +20,22 @@ when they do.
   spaces around a name or SKOS-XL names, and leaves the meaning to you, such as two preferred names or a loop. Then it writes the vocabulary out again and compares that with your file. The report,
   `import-report.md`, lists everything that was kept, changed and left out. Classes and properties don't come in.
   See [Bring a vocabulary you have](guides/stewards/bring-a-vocabulary.md).
+- **Before the first release, nothing has to stay.** An identifier that was never in a release, and that no data source uses, now changes without leaving a deprecated entry behind. So does a
+  term that is merged into another, and an approved term can be deleted. The window says which case it is, and has a box to leave a signpost anyway; `termloom rename` has `--signpost`. After a release
+  everything works as before. The website's home page says *no release yet: identifiers can still change*. See
+  [Change an identifier](guides/editor/retire-a-term.md#change-an-identifier).
+- **Another web address for the whole vocabulary.** `termloom refactor address https://w3id.org/acme/def/` changes where every identifier starts, and with `--prefix` also the short name, in
+  every file: terms, rules, example data, queries, views and articles. It says what has to be done in other places. In the editor on your own computer it is in *Settings*. Only before the first
+  release. See [Change the web address](guides/stewards/publishing.md#change-the-web-address).
+- **One Undo for a whole action.** Another identifier, a merge, a move, or find and replace changes many files. *Undo* in the message, or in *Changes*, now puts all of them back. Before, each
+  file had its own, and undoing one could leave others pointing to a term that was gone.
+- **`published_before`** in `ontology.yaml` says that others used the vocabulary before it came into termloom, so every identifier is permanent from the start. `termloom init --from` sets it.
 - **A module can have its own address**, with `iri` in `ontology.yaml`, for a vocabulary whose address isn't the start of the identifiers and a name.
 
 ### Fixed
 
+- **`termloom rename` follows a path in a query.** In `acmeo:partOf/acmeo:owner` it changed only the first name. It also changes review campaigns, the answers to data teams and the records of
+  AI drafts now.
 - **AI assistants: a code leads to its term.** `search_terms` of `termloom ai serve` also finds a term by its code, such as `ROAD`. Before, an assistant that had only the
   code from the data found nothing, unless the word was in a name.
 - **AI assistants: search looks in usage rules too.** A rule about height insurance can be at *Access platform*. An assistant that searched for *height insurance* found nothing, and now
