@@ -18,7 +18,7 @@ from rdflib.term import Node
 
 from ..files.config import ID_PATTERN, ConfigError, Credit, iri_problem, reserved_id
 from ..files.names import slugify
-from ..files.namespaces import ADMS, STATUS_NAMES, STATUSES
+from ..files.namespaces import ADMS, SCHEMA, STATUS_NAMES, STATUSES
 from ..model.groups import is_group, members
 from .bundle import _closure
 
@@ -27,8 +27,11 @@ NAMES = (SKOS.prefLabel, SKOS.altLabel, SKOS.hiddenLabel)
 TEXTS = (*NAMES, SKOS.definition, SKOS.scopeNote, SKOS.example, SKOS.note, SKOS.historyNote, SKOS.editorialNote, SKOS.changeNote)
 TITLES = (SKOS.prefLabel, DCTERMS.title, RDFS.label, DC.title)
 ABOUTS = (SKOS.definition, DCTERMS.description, DC.description, RDFS.comment)
+CALLED = (FOAF.name, SCHEMA.name, URIRef("http://schema.org/name"), SKOS.prefLabel, RDFS.label, DCTERMS.title)  # a person or an organization
+VERSION = (OWL.versionInfo, OWL.versionIRI, OWL.priorVersion, DCTERMS.modified)
 LINKS = (SKOS.exactMatch, SKOS.closeMatch, SKOS.broadMatch, SKOS.narrowMatch, SKOS.relatedMatch)
 PLAIN = {"scheme", "conceptscheme", "concept-scheme", "index", "vocabulary", "thesaurus"}  # a last part that says nothing of the subject
+LICENSE_TOO = ("https://schema.org/license", "http://schema.org/license", "http://creativecommons.org/ns#license")
 LICENSES = (  # the name of a license by its address
     (r"creativecommons\.org/publicdomain/zero/1\.0", "CC0 1.0"), (r"creativecommons\.org/licenses/([a-z-]+)/(\d\.\d)", "CC {0} {1}"),
     (r"opendatacommons\.org/licenses/by", "ODC-By"), (r"opendatacommons\.org/licenses/odbl", "ODbL"),
@@ -113,9 +116,16 @@ def start_of(iri: str) -> str:
     return iri[:max(iri.rfind("/"), iri.rfind("#")) + 1]
 
 
+def _described(g: Graph) -> set[Node]:
+    """What a project has files for. The names of anything else, and the notes inside a statement, stay as they are."""
+    return {s for t in (SKOS.Concept, SKOS.ConceptScheme, SKOS.Collection, SKOS.OrderedCollection, XL.Label) for s in g.subjects(RDF.type, t)}
+
+
 def untagged(g: Graph) -> int:
     """How many names and notes don't say which language they are in."""
-    return sum(1 for p in (*TEXTS, XL.literalForm) for o in g.objects(None, p) if isinstance(o, Literal) and not o.language and o.datatype in (None, XSD.string))
+    ours = _described(g)
+    return sum(1 for p in (*TEXTS, XL.literalForm) for s, o in g.subject_objects(p)
+               if s in ours and isinstance(o, Literal) and not o.language and o.datatype in (None, XSD.string))
 
 
 def without_status(g: Graph) -> int:
@@ -223,11 +233,12 @@ def _language(p: Plan, concepts: set, language: str) -> None:
     g = p.graph
     count = Counter(o.language for c in concepts for o in g.objects(c, SKOS.prefLabel) if isinstance(o, Literal) and o.language)
     used = Counter(o.language for q in TEXTS for o in g.objects(None, q) if isinstance(o, Literal) and o.language)
-    first = language.lower() or (max(sorted(count), key=lambda x: count[x]) if count else "en")
+    first = language.lower() or max(sorted(count), key=lambda x: (count[x], x == "en"), default="en")
     p.languages = [first, *sorted((x for x in used if x != first), key=lambda x: (-used[x], x))]
+    ours = _described(g)
     for q in TEXTS:
         for s, o in list(g.subject_objects(q)):
-            if isinstance(o, Literal) and not o.language and o.datatype is None:
+            if s in ours and isinstance(o, Literal) and not o.language and o.datatype is None:
                 p.drop((s, q, o))
                 p.put((s, q, Literal(str(o), lang=first)))
                 _say(p.changed, f"names and notes without a language, now '{first}'", f"{o} ({s})")
@@ -235,16 +246,17 @@ def _language(p: Plan, concepts: set, language: str) -> None:
 
 def _tidy_names(p: Plan) -> None:
     g = p.graph
+    ours = _described(g)
     for q in NAMES:
         for s, o in list(g.subject_objects(q)):
-            if isinstance(o, Literal) and (tidy := " ".join(str(o).split())) != str(o):
+            if s in ours and isinstance(o, Literal) and (tidy := " ".join(str(o).split())) != str(o):
                 p.drop((s, q, o))
                 if tidy:
                     p.put((s, q, Literal(tidy, lang=o.language, datatype=o.datatype)))
                 _say(p.changed, "names with spaces around them, or two in a row", f"{tidy} ({s})")
     for more, before in ((SKOS.altLabel, (SKOS.prefLabel,)), (SKOS.hiddenLabel, (SKOS.prefLabel, SKOS.altLabel))):
         for s, o in list(g.subject_objects(more)):
-            if any((s, q, o) in g for q in before):
+            if s in ours and any((s, q, o) in g for q in before):
                 p.drop((s, more, o))
                 _say(p.changed, "other names that are the same as the name; once is enough", f"{o} ({s})")
 
@@ -384,6 +396,17 @@ def _facts(p: Plan) -> None:
     exactly the same (bring.py takes out the others)."""
     g, lang = p.graph, p.languages[0]
     about = [m.iri for m in p.modules] + sorted(g.subjects(RDF.type, OWL.Ontology), key=str)
+    for m in p.modules:
+        for q in VERSION:  # a copy of these would be out of date after the first release
+            for o in list(g.objects(m.iri, q)):
+                p.drop((m.iri, q, o))
+                _say(p.left_out, "version and last change of the vocabulary; termloom gives these with each release", str(o))
+        for name in ("creator", "contributor", "publisher"):  # DCMI's newer property wants an address
+            for o in list(g.objects(m.iri, DCTERMS[name])):
+                if isinstance(o, Literal):
+                    p.drop((m.iri, DCTERMS[name], o))
+                    p.put((m.iri, DC[name], Literal(" ".join(str(o).split()))))
+                    _say(p.changed, "makers that are a text, now with dc:creator instead of dcterms:creator (and so on)", str(o))
 
     def said(*properties: URIRef) -> list[Node]:
         return list(dict.fromkeys(o for s in about for q in properties for o in sorted(g.objects(s, q), key=str)))
@@ -391,7 +414,7 @@ def _facts(p: Plan) -> None:
     def who(name: str) -> list[Credit]:
         out = []
         for o in said(DCTERMS[name], DC[name]):
-            known = text_of(g, o, (FOAF.name, SKOS.prefLabel, RDFS.label, DCTERMS.title), lang) if not isinstance(o, Literal) else " ".join(str(o).split())
+            known = text_of(g, o, CALLED, lang) if not isinstance(o, Literal) else " ".join(str(o).split())
             if known and "@" not in known:  # no e-mail addresses in a citation
                 out.append(Credit(known, str(o) if isinstance(o, URIRef) and re.match(r"https?://", str(o)) else ""))
             elif not known:
@@ -400,7 +423,7 @@ def _facts(p: Plan) -> None:
 
     p.creators, p.contributors = who("creator"), who("contributor")
     p.publisher = next(iter(who("publisher")), None)
-    for o in said(DCTERMS.license, DCTERMS.rights, DC.rights):
+    for o in said(DCTERMS.license, *(URIRef(x) for x in LICENSE_TOO), DCTERMS.rights, DC.rights):
         url = str(o) if isinstance(o, URIRef) or re.match(r"https?://\S+$", str(o)) else ""
         if p.license is None and not url and len(str(o)) <= 120:
             p.license = Credit(" ".join(str(o).split()))
@@ -427,7 +450,7 @@ def _rest(p: Plan, concepts: set) -> None:
         its = _closure(g, s)
         inside |= {x for x in its.subjects() if isinstance(x, BNode)}
         what = next((kinds[t] for t in g.objects(s, RDF.type) if t in kinds), "other things than terms that the file describes")
-        if isinstance(s, URIRef) and str(s) in named and {q for _, q, _ in its} <= {RDF.type, FOAF.name, SKOS.prefLabel, RDFS.label, DCTERMS.title}:
+        if isinstance(s, URIRef) and str(s) in named and {q for _, q, _ in its} <= {RDF.type, *CALLED}:
             _say(p.changed, "names of people and organizations, now in ontology.yaml", p.name(s))
         else:
             _say(p.left_out, what, p.name(s) if isinstance(s, URIRef) else "something without an address")

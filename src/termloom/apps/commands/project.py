@@ -123,7 +123,8 @@ def _bring(args) -> int:
          decide={k: len(v) for k, v in found.decide.items()}, errors={rule: n for rule, n, _ in done.wrong})
     print(f"{found.title}, in {', '.join(found.languages)}")
     if found.creators:
-        print(f"Made by {', '.join(x.title for x in found.creators)}")
+        few, more = found.creators[:3], len(found.creators) - 3
+        print(f"Made by {'; '.join(x.title for x in few)}{f' and {more} more' if more > 0 else ''}")
     for title, lines in (("Kept", kept(found)), *((t, [sentence(k, len(v)) for k, v in x.items()]) for t, x in (
             ("Changed", found.changed), ("Left out", found.left_out), ("For you to decide", found.decide)))):
         if lines:
@@ -131,7 +132,7 @@ def _bring(args) -> int:
             print("\n".join(f"  {x}" for x in lines))
     if done.wrong:
         print("\nMistakes that were in the file, for you to repair")
-        print("\n".join(f"  {n:,} × {text}" if n == 1 else f"  {n:,} × {rule}, such as: {text}" for rule, n, text in done.wrong))
+        print("\n".join(f"  {text}" + (f" And {n - 1:,} more like this." if n > 1 else "") for _, n, text in done.wrong))
     print("\nCompared: what this project publishes says the same as the file, apart from what is listed here.")
     if args.dry_run:
         print(f"Would make {len(done.files)} files in {target} (nothing written: --dry-run).")

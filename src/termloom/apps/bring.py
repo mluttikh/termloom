@@ -194,7 +194,7 @@ def _report(b: Brought, name: str) -> str:
             lines += [""] if each else []
     if b.wrong:
         lines += ["## What the checks find", "", "These were in your file. `termloom check` lists them all.", ""]
-        lines += [f"- {n:,} × `{rule}`, such as: {text}" for rule, n, text in b.wrong] + [""]
+        lines += [f"- {text}" + (f" And {n - 1:,} more like this." if n > 1 else "") for _, n, text in b.wrong] + [""]
     return "\n".join(lines).rstrip() + "\n"
 
 

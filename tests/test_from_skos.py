@@ -224,3 +224,33 @@ def test_the_address_of_a_module_is_checked(freight, iri, why):
 def test_a_creator_without_a_name_is_for_the_person():
     p = plan(graph(HEAD + ":s a skos:ConceptScheme ; dct:creator <https://orcid.org/0000-0000-0000-0000> . :a a skos:Concept ; skos:inScheme :s ."), "x")
     assert not p.creators and any("creator without a name" in k for k in p.decide) and any(p.graph.triples((URIRef(F + "s"), DCTERMS.creator, None)))
+
+
+# -- what real vocabularies showed --------------------------------------------------------------------------------
+
+def test_a_note_inside_a_statement_stays_as_it_is(tmp_path):
+    """The geological time scale says of an age that it is uncertain, in a statement within a statement."""
+    root = brought(tmp_path, HEAD + """:s a skos:ConceptScheme ; dct:title "Ages"@en . :a a skos:Concept ; skos:prefLabel "Norian"@en ; skos:inScheme :s ;
+      ex:begins [ skos:note " uncertain" ; ex:inMYA 227.3 ] .""")
+    assert 'skos:note " uncertain"' in (root / "vocab/s/a.ttl").read_text(encoding="utf-8")
+
+
+def test_english_comes_first_when_every_language_has_as_many_names():
+    p = plan(graph(HEAD + ":a a skos:Concept ; skos:prefLabel 'Tema'@bg , 'Theme'@en , 'Thema'@nl ."), "x")
+    assert p.languages == ["en", "bg", "nl"]
+
+
+def test_the_version_of_the_file_is_not_that_of_the_project():
+    p = plan(graph(HEAD + ":s a skos:ConceptScheme ; owl:versionInfo '2026-06' ; dct:modified '2026-06-20'^^xsd:date . :a a skos:Concept ; skos:inScheme :s ."), "x")
+    [listed] = [v for k, v in p.left_out.items() if k.startswith("version and last change")]
+    assert sorted(listed) == ["2026-06", "2026-06-20"]
+
+
+def test_makers_and_license_as_others_write_them(tmp_path, capsys):
+    text = HEAD + """@prefix schema: <https://schema.org/> .
+    :s a skos:ConceptScheme ; dct:title "Ages"@en ; dct:creator "Jane Doe, Acme" , "A, Acme" , "B, Acme" , "C, Acme" ; dct:publisher <https://acme.example.com/> ;
+      schema:license <https://creativecommons.org/publicdomain/zero/1.0/> . <https://acme.example.com/> schema:name "Acme" . :a a skos:Concept ; skos:inScheme :s ."""
+    cfg = load_config(brought(tmp_path, text))
+    assert cfg.license and cfg.license.title == "CC0 1.0" and cfg.publisher and cfg.publisher.title == "Acme" and len(cfg.creators) == 4
+    assert "Made by A, Acme; B, Acme; C, Acme and 1 more" in capsys.readouterr().out
+    assert "creator" not in (cfg.root / "vocab/s/_scheme.ttl").read_text(encoding="utf-8")  # ontology.yaml has them

@@ -91,6 +91,7 @@ def names(config: Config) -> Graph:
     return g
 
 
+MOST = 6  # names in how to cite it; with more, only the first
 #: What only publishing says of a module, so another value is that of another version.
 DERIVED = (OWL.versionInfo, DCTERMS.bibliographicCitation, VANN.preferredNamespacePrefix, VANN.preferredNamespaceUri)
 
@@ -120,7 +121,8 @@ def cite(config: Config) -> str:
     version, year = f" (version {config.version})" if config.version else "", released(config)[:4]
     parts = [f"{config.title}{version}"]
     if who:
-        parts.insert(0, (" and ".join(filter(None, [", ".join(who[:-1]), who[-1]]))) + (f" ({year})" if year else ""))
+        named = f"{who[0]} and others" if len(who) > MOST else " and ".join(filter(None, [("; " if "," in "".join(who) else ", ").join(who[:-1]), who[-1]]))
+        parts.insert(0, named + (f" ({year})" if year else ""))
     elif year:
         parts.append(year)
     if config.publisher and config.publisher.title not in who:

@@ -24,7 +24,7 @@ open the page. Other ways to install termloom are on the page [Install](getting-
 ## What do you want to do?
 
 - **Take part as an expert:** [Your first five minutes](guides/first-five-minutes.md) · [Taking part](guides/domain-experts.md)
-- **Write terms:** [Add a term](guides/editor/add-a-term.md) · [Start from a spreadsheet](guides/stewards/spreadsheets.md) · [Rename or retire a term](guides/editor/retire-a-term.md)
+- **Write terms:** [Add a term](guides/editor/add-a-term.md) · [Start from a spreadsheet](guides/stewards/spreadsheets.md) · [Import SKOS](guides/stewards/bring-a-vocabulary.md) · [Rename or retire a term](guides/editor/retire-a-term.md)
 - **Decide together:** [Handle feedback](guides/stewards/feedback.md) · [Ask for a review](guides/stewards/reviews.md) · [Approve changes](guides/stewards/approval.md)
 - **Make an ontology:** [From words to an ontology](concepts/pipeline.md) · [Classes and properties](guides/editor/classes-and-properties.md) · [Rules](guides/editor/rules-and-definitions.md)
 - **Connect it:** [To your data](guides/engineers/data.md) · [To AI assistants](guides/engineers/agents.md) · [To other vocabularies](guides/editor/link-vocabularies.md)

@@ -22,6 +22,7 @@ One word at a time in the editor, or a whole list from a spreadsheet.
 - [Rename, move, merge or retire a term](editor/retire-a-term.md)
 - [Work on a whole module](editor/whole-module.md): many terms at once, and a new module
 - [Work in a spreadsheet](stewards/spreadsheets.md): start from a list you have, or change a module in Excel
+- [Bring a vocabulary you have](stewards/bring-a-vocabulary.md): import a SKOS file from another tool, with every address kept
 - [Work at the command line](engineers/command-line.md): find, show, change and propose terms
 - [Groups of terms](stewards/groups.md): a choice or a purpose, such as the load carriers in a dropdown
 - [Write usage rules](stewards/usage-rules.md): how your organisation uses a term, for people and AI assistants

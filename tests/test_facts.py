@@ -113,6 +113,8 @@ def test_a_download_that_comes_back_leaves_the_facts_out(project):
     ("version: 1.1.0\ncreators: [{name: X}, {name: Y}, {name: Z}]\npublisher: {name: Y}", "X, Y and Z (2026). T (version 1.1.0). A"),
     ("version: 1.1.0\ncreators: [{name: X}]\npublisher: {name: Acme Inc.}", "X (2026). T (version 1.1.0). Acme Inc. A"),
     ("version: 1.1.0\npublisher: {name: Acme}", "Acme (2026). T (version 1.1.0). A"),
+    ("creators: [{name: 'X, Acme'}, {name: 'Y, Acme'}, {name: Z}]", "X, Acme; Y, Acme and Z. T. A"),
+    ("creators: [" + ", ".join(f"{{name: P{i}}}" for i in range(7)) + "]", "P0 and others. T. A"),
     ("version: 9.0.0", "T (version 9.0.0). A"),
 ])
 def test_how_to_cite_it(project, settings, said):

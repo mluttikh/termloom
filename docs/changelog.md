@@ -19,6 +19,7 @@ when they do.
 - **Bring a vocabulary you have.** `termloom init --from freight.ttl` makes a project from a SKOS vocabulary that was made elsewhere. Every term keeps its address. It repairs the form, such as
   spaces around a name or SKOS-XL names, and leaves the meaning to you, such as two preferred names or a loop. Then it writes the vocabulary out again and compares that with your file. The report,
   `import-report.md`, lists everything that was kept, changed and left out. Classes and properties don't come in.
+  See [Bring a vocabulary you have](guides/stewards/bring-a-vocabulary.md).
 - **A module can have its own address**, with `iri` in `ontology.yaml`, for a vocabulary whose address isn't the start of the identifiers and a name.
 
 ### Fixed

@@ -21,8 +21,8 @@ termloom external list
 !!! note "termloom can't take over an existing ontology"
 
     An ontology that was made with another tool can be used read-only, as this page describes. It can't be
-    imported to go on with it in termloom: only terms can, from [a spreadsheet](../stewards/spreadsheets.md). Large
-    ontologies say many things that termloom has no place for yet.
+    imported to go on with it in termloom: only terms can, from [a spreadsheet](../stewards/spreadsheets.md) or
+    [a SKOS vocabulary](../stewards/bring-a-vocabulary.md). Large ontologies say many things that termloom has no place for yet.
 
 Known names: `schema` (Schema.org), `prov` (PROV-O), `org` (the Organization ontology), `dcat`, `foaf`,
 `locn` (ISA Core Location), and the vocabularies data binds to most: `rdfs` (RDF Schema), `skos`,
