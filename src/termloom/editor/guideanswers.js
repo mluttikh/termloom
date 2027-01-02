@@ -8,6 +8,7 @@
 //   readNos(text)               {task: [{about, why}]}; {} for no text, or one that can't be read
 //   nosText(nos)                the file's text, exactly as termloom writes it (guidefile.py); null when there are none
 //   withNo(text, key, about, why)     the text with one no more; withoutNo(text, key, about) with one fewer
+//   movedAnswers(texts, moved, module)   the files that change when terms or classes move to another module: [{path, text}]
 //   noTo(nos, key, about)       the no to a question, or null
 //   sayNo(key, names)           a no in words
 //
@@ -52,6 +53,23 @@ export function withoutNo(text, key, about) {
 export function withNo(text, key, about, why = "") {
   const nos = readNos(withoutNo(text, key, about));
   return nosText({ ...nos, [key]: [...(nos[key] || []), { about, why: why.trim() }] });
+}
+
+/** `texts`: {path: text}, the answers of every module. Those about what moved go to the other module's file. One about two things of
+ * which only one moved is then in both, as either module may ask it. */
+export function movedAnswers(texts, moved, module) {
+  const gone = new Set(moved), to = guidePath(module);
+  const out = new Map();
+  const now = (path) => (out.has(path) ? out.get(path) : texts[path] ?? null);
+  for (const path of Object.keys(texts).filter((p) => p !== to)) {
+    for (const [key, answers] of Object.entries(readNos(texts[path]))) {
+      for (const { about, why } of answers.filter((x) => x.about.some((v) => gone.has(v)))) {
+        out.set(to, withNo(now(to), key, about, why));
+        if (about.every((v) => gone.has(v))) out.set(path, withoutNo(now(path), key, about));
+      }
+    }
+  }
+  return [...out].map(([path, text]) => ({ path, text }));
 }
 
 /** @returns {{about: string[], why?: string} | null} */

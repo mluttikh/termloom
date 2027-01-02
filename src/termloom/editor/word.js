@@ -55,7 +55,10 @@ export function wordChanges(list) {
     if (x.kind === "term") continue;
     follow(x);
     const made = list.find((t) => t.kind === "term" && t.form.isNew && t.form.forClass === x.form.iri && x.form.iri); // the term made for it
-    put(V.asIf([...all], () => x.changes(x, made ? { ...x.form, term: S.baseIri + (made.id || "new") } : x.form)));
+    // Its term goes to another module, and takes it along (formview.js alongWith).
+    const t = list.find((y) => y.kind === "term" && !y.form.isNew && y.form.iri === x.form.term && y.form.module !== y.form.home && !y.classesStay);
+    const form = t && !x.form.isNew && x.form.module === x.form.home ? { ...x.form, module: t.form.module } : x.form;
+    put(V.asIf([...all], () => x.changes(x, made ? { ...form, term: S.baseIri + (made.id || "new") } : form)));
   }
   return all;
 }

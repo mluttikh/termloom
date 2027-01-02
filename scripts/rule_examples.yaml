@@ -139,3 +139,8 @@ property-domain-range:
         rdfs:range acmeo:Party .
   new: [hasDriver]
   say: Now the editor offers *has driver* at road shipments, and offers parties to fill in.
+
+class-other-module:
+  before: acmeo:Pallet rdfs:isDefinedBy acme:warehousing .
+  after: acmeo:Pallet rdfs:isDefinedBy acme:shipping .
+  say: The term Pallet is in Shipping. Its class belongs beside it.

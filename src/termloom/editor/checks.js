@@ -633,6 +633,17 @@ function owlChecks(P, add) {
         `Forgotten in a change? Then make them the same. Meant to be different? Then say so: in the editor, or with "cmns-av:adaptedFrom ${P.curie(terms[0])}" in its file.`);
     }
   }
+  // In another module than its term: one of the two was probably moved alone. One term in the same module is enough.
+  for (const s of own) {
+    if (isTombstone(g, s)) continue;
+    const moduleOf = (x, link) => g.objects(x, link).map((o) => schemes.get(o.v)).find(Boolean);
+    const mine = moduleOf(s, MODULE_LINK);
+    const terms = g.objects(s, CONCEPT_LINK).filter((o) => isIri(o) && P.isA(o, SKOS("Concept")) && !isTombstone(g, o) && moduleOf(o, SKOS("inScheme")));
+    if (!mine || !terms.length || terms.some((t) => g.objects(t, SKOS("inScheme")).some((o) => schemes.get(o.v) === mine))) continue;
+    const theirs = moduleOf(terms[0], SKOS("inScheme"));
+    add(INFO, "class-other-module", s, `is in the module '${mine.title}', and its term ${P.label(terms[0])} is in '${theirs.title}'. Was one of the two moved alone? ` +
+      `Then move the other too: "termloom refactor move ${P.curie(s)} --to ${theirs.id}".`);
+  }
   // Links to classes, properties and terms that don't exist.
   const classPreds = new Set([RDFS("subClassOf"), OWL("equivalentClass"), OWL("disjointWith"), OWL("someValuesFrom"), OWL("allValuesFrom"),
     OWL("onClass"), OWL("complementOf"), RDFS("domain")]);

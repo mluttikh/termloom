@@ -71,6 +71,8 @@ ABOUT = {
     "github waiting": _(GITHUB, "termloom github waiting", "termloom github waiting --escalate --dry-run"),
     "refactor address": _(WRITES, "termloom refactor address https://w3id.org/acme/def/ --dry-run", "termloom refactor address https://w3id.org/acme/def/ --prefix acme",
                           previews=True),
+    "refactor move": _(WRITES, 'termloom refactor move pallet "Euro pallet" --to warehousing --dry-run', "termloom refactor move shipping-unit --to warehousing --narrower",
+                       previews=True),
     "ai serve": _(SERVES, "claude mcp add termloom -- termloom -C /path/to/vocabulary ai serve"),
     "ai suggest": _(GITHUB, "termloom ai suggest definition Pallet", "termloom ai suggest terms --module shipping --from report.md"),
     "ai gaps": _(READS, "termloom ai gaps --days 7"),

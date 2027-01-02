@@ -27,7 +27,7 @@ Each of these is one change, so reviewers see it as a whole.
 | Change several fields of several terms | Use the **Table** |
 | Approve a batch of drafts after a review | Drag the terms to another column on the **Board**, or choose the status on the card |
 | Replace a word in names, other names or definitions | **Find and replace…** under *More actions*. You see every change first |
-| Move a branch to another module | **Move with its narrower terms…** under the term's *More actions* |
+| Move terms to another module, or to a new one | [Choose them in a list](#move-terms) |
 | Merge two terms | [Merge into another term…](retire-a-term.md#merge-two-terms) |
 | Work in Excel | [Download the module, and import what you changed](../stewards/spreadsheets.md) |
 
@@ -36,6 +36,29 @@ Each of these is one change, so reviewers see it as a whole.
 **Find and replace** keeps the old name of each term as another name, unless you say no, so people still find
 it. It follows the capitals of what it found: *Shipment* becomes *Consignment*, and *shipment* becomes
 *consignment*.
+
+## Move terms to another module { #move-terms }
+
+1. Choose **Move terms to another module…** under the module's *More actions*. It opens the list of its terms. Any other list
+   in *Find and filter* works too.
+2. Tick the terms. The box at the top ticks the whole list, so filter first when you want many.
+3. Click **Move to another module…** and choose the module. On your own computer you can also choose **A new module…**. You
+   give it a name, and then the window opens again with the same terms.
+
+The classes that are linked to the terms go along, unless you clear that box. The narrower terms go along when you tick
+theirs. Everything keeps its identifier and its links, so data, articles and other terms need no change. **Undo** in the message puts it
+all back.
+
+For one term, use **Move to another module…** under its *More actions*, or choose another *Module* in its form. A class that stayed
+behind in another module than its term gets [a suggestion](../../reference/validation-rules.md#class-other-module) in the checks.
+
+On the command line:
+
+```bash
+termloom refactor move pallet "Parcel" --to warehousing --dry-run
+```
+
+`--narrower` takes the narrower terms along, and `--without-classes` leaves the classes where they are.
 
 ## Add a module
 

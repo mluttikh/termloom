@@ -29,6 +29,7 @@ import { setupSidebar } from "./sidebar.js";
 import { B, canWrite, editor, feedback, groupSeed, isDirty, isViewPath, lastHash, module, moduleOf, moduleTitle, O, parked, S,
   setAnswers, setGuideFile, setState, side, V, views } from "./state.js";
 import { moduleSwitcher } from "./switcher.js";
+import { takeUpMove } from "./termactions.js";
 import { drawTree, fitSidebar, setModule, setSide, setSwitcher, showCurrent } from "./treeview.js";
 import { linkedWith } from "./twoviews.js";
 import { $, day, failed, h, MOD, notice, placeIcons } from "./ui.js";
@@ -127,6 +128,7 @@ async function main() {
 
   await connect();
   route();
+  takeUpMove();
   loadRest(["module", "term", "changes", "bulk", "part", "quickadd", "ontology", "group", "table", "review", "suggestion", "source", "board", "settings", "mapping", "rules", "pattern", "sheet", "workbook",
     ...(articlesOn() ? /** @type {["article"]} */ (["article"]) : [])]);
 }

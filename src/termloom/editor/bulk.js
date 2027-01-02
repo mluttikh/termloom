@@ -1,4 +1,4 @@
-// Changes to many terms at once: merge two terms, move a term with its narrower terms to another module,
+// Changes to many terms at once: merge two terms, move terms to another module with the classes that model them,
 // and find and replace in names, synonyms and definitions. Each returns the file changes ({ path, text },
 // text null to delete) for one commit, plus words for the person to check first. Nothing is saved here. What happens
 // to a term itself is a named edit (edits.js), made as its form does; what points to the term is updated here.
@@ -8,6 +8,7 @@ import { NS, iri, lit, termKey } from "./turtle.js";
 import { closureOf } from "./model.js";
 import { Draft, Edits } from "./edits.js";
 import { replaceMember } from "./groups.js";
+import { movedAnswers } from "./guideanswers.js";
 import { heldBy } from "./released.js";
 
 const SKOS = (n) => NS.skos + n;
@@ -185,32 +186,43 @@ export function branchOf(V, top) {
   return out;
 }
 
-/** Move `top` and its narrower terms (in its module) to module `moduleId`. Each keeps its identifier and
- * its broader terms; files go to the other module's folder. Returns { changes, terms, problems }. */
-export function moveBranchPlan(V, top, moduleId) {
-  const terms = branchOf(V, top);
+/** What is in the ontology for these terms: the classes, properties and individuals that are linked to them. */
+export function linkedTo(O, terms) {
+  const wanted = new Set(terms);
+  return [...O.items.values()].filter((x) => x.term && wanted.has(x.term)).map((x) => x.iri);
+}
+
+/** Move `keys` (terms, classes, properties and individuals) to module `moduleId`, with what the ontology has for the terms, unless
+ * `classes` is false. Each keeps its identifier and everything it says; its file goes to the other module's folder. What is there
+ * already stays. `guide`: the guide's answers, {path: text}, which go along (guideanswers.js). Returns { changes, terms, items (the
+ * others), problems }. */
+export function movePlan(V, O, keys, moduleId, { classes = true, guide = {} } = {}) {
+  const module = V.s.modules.find((m) => m.id === moduleId);
+  if (!module) return { changes: [], terms: [], items: [], problems: [`Unknown module "${moduleId}".`] };
+  const at = (v) => V.terms.get(v) || O.items.get(v);
+  const all = [...new Set([...keys, ...(classes ? linkedTo(O, keys.filter((k) => V.terms.has(k))) : [])])].filter(at);
+  const going = all.filter((v) => at(v).module !== moduleId);
+  const terms = going.filter((v) => V.terms.has(v)), items = going.filter((v) => !V.terms.has(v));
   const problems = [];
-  const t0 = V.terms.get(top);
-  if (!V.s.modules.some((m) => m.id === moduleId)) problems.push(`Unknown module "${moduleId}".`);
-  else if (t0.module === moduleId) problems.push("The term is in that module already.");
+  if (!going.length) problems.push(all.length === 1 ? `"${V.terms.has(all[0]) ? V.label(all[0]) : O.name(all[0])}" is in that module already.` : "They are in that module already.");
   const d = new Draft(V);
   const taken = new Set([...V.files.keys()].map((p) => p.toLowerCase()));
-  for (const i of terms) {
-    const t = V.terms.get(i);
-    if (!writable(V, t.path) || V.files.get(t.path).error) { problems.push(`The file of "${V.label(i)}" (${t.path}) can't be changed here.`); continue; }
-    const target = V.pathFor(moduleId, t.id);
+  for (const v of going) {
+    const x = at(v), isTerm = V.terms.has(v), model = isTerm ? V : O;
+    const name = isTerm ? V.label(v) : O.name(v);
+    if (!writable(V, x.path) || V.files.get(x.path).error) { problems.push(`The file of "${name}" (${x.path}) can't be changed here.`); continue; }
+    const target = isTerm ? V.pathFor(moduleId, x.id) : O.pathFor(moduleId, x.id, x.kind);
     if (taken.has(target.toLowerCase())) { problems.push(`The file ${target} already exists in that module.`); continue; }
     taken.add(target.toLowerCase());
     if (problems.length) continue;
-    const triples = d.get(t.path);
-    const mine = closureOf(triples, iri(i));
-    const keys = new Set(mine);
-    d.set(t.path, triples.filter((x) => !keys.has(x)));
-    const form = V.toForm(i, mine, t.module);
-    form.module = moduleId;
-    d.set(target, V.applyForm(mine, form), V.files.get(t.path).prefixes);
+    const triples = d.get(x.path);
+    const mine = closureOf(triples, iri(v));
+    const gone = new Set(mine);
+    d.set(x.path, triples.filter((t) => !gone.has(t)));
+    const form = { ...model.toForm(v, mine, x.module), module: moduleId };
+    d.set(target, model.applyForm(mine, form), V.files.get(x.path).prefixes);
   }
-  return { changes: problems.length ? [] : d.changes(), terms, problems };
+  return { changes: problems.length ? [] : [...d.changes(), ...movedAnswers(guide, going, moduleId)], terms, items, problems };
 }
 
 /** `replace` written like `found`: all capitals, or a capital first letter, or as typed. */

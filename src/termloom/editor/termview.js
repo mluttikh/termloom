@@ -1,6 +1,7 @@
 // The form of a term: its fields, what is hidden while empty, and saving.
 
 import { addFieldMenu } from "./addfield.js";
+import { linkedTo } from "./bulk.js";
 import { followedWords } from "./follow.js";
 import { SOURCES_HINT, sourceList } from "./sourcelist.js";
 import { aiBox, lookupBox } from "./aidraftview.js";
@@ -9,7 +10,7 @@ import { chipList, chips } from "./chips.js";
 import { handle as expertHandle, iriOf as expertIri, MAX_EXPERTS } from "./experts.js";
 import { TITLES } from "./fields.js";
 import { addHelp } from "./formhelp.js";
-import { assistBox, discard, effectsBox, liveSummary, markDirty, oldNameBox, savedForm, termChanges, trackVisits, updateFormState,
+import { alongWith, assistBox, discard, effectsBox, liveSummary, markDirty, oldNameBox, savedForm, termChanges, trackVisits, updateFormState,
   usedBySection } from "./formview.js";
 import { load } from "./loading.js";
 import { renderInspector, termHead } from "./inspectorview.js";
@@ -23,7 +24,7 @@ import { aboutActions, formTabs, ident, kindWord, viewWords } from "./secondview
 import { saveButtons, savedNote, saveThen } from "./saving.js";
 import { saveWord } from "./saveword.js";
 import { B, canWrite, editor, justAdded, langName, moduleOf, O, parked, pendingAction, S,
-  setAnswers, setState, V } from "./state.js";
+  setAnswers, setState, V, what } from "./state.js";
 import { termsAbove } from "./twoviews.js";
 import { $, clone, h, notice, plainError } from "./ui.js";
 import { exampleList, extraTexts, keptSection, matchingNotes, notesSection, otherNotes, picker, SOURCES,
@@ -35,7 +36,7 @@ import { takeBack } from "./word.js";
 /** What the open form can do (formview.js): save it, draw it again, open it again as it is saved. */
 const FORM = { kind: "term", save: () => saveWord(), draw: () => renderForm(), reopen: () => openTerm(editor.form.iri),
   key: (x) => x.form.iri || S.baseIri + x.id, path: (x) => (x.form.isNew || x.form.module !== x.form.home ? V.pathFor(x.form.module, x.id || "new") : x.file.path),
-  changes: termChanges, problemsOf: (x) => V.check(savedForm(x), x.id), words: savedWords, answer, after: askSource };
+  changes: termChanges, problemsOf: (x) => [...V.check(savedForm(x), x.id), ...alongWith(x).problems.map((message) => ({ level: "error", field: "module", message }))], words: savedWords, answer, after: askSource };
 
 export async function openTerm(iriValue) {
   remember(iriValue);
@@ -100,6 +101,7 @@ export function renderForm() {
   const others = [...S.languages.filter((l) => l !== lang), ...[...termLangs].filter((l) => !S.languages.includes(l)).sort()];
   const moduleTitle = (S.modules.find((m) => m.id === form.module) || {}).title || form.module;
 
+  const along = classesAlong(form);
   const text = (field, l, opts = {}) => {
     const props = { class: "ed-input", value: form[field][l] || "", disabled: ro, name: `${field}-${l}`,
       oninput: (e) => { form[field][l] = e.target.value; if (field === "labels" && l === lang && form.isNew && !editor.idTouched) { editor.id = slugify(e.target.value); idInput.value = editor.id; } markDirty(); } };
@@ -238,8 +240,9 @@ export function renderForm() {
       ro ? null : h("button", { class: "ed-btn", type: "button", onclick: addCode }, "+ Add code")),
     h("section", { class: "ed-section" }, h("h2", {}, "Connections"),
       S.modules.length > 1 ? field(TITLES.module, form.isNew ? "" : "Moving a term keeps its identifier; its narrower terms stay where they are.",
-        h("select", { disabled: ro, name: "module", onchange: (e) => { form.module = e.target.value; markDirty(); } },
+        h("select", { disabled: ro, name: "module", onchange: (e) => { form.module = e.target.value; along.show(); markDirty(); } },
           S.modules.map((m) => h("option", { value: m.id, selected: m.id === form.module }, m.title))), "module") : null,
+      along.el,
       field([rules.broader.max === 1 ? "Broader term" : "Broader terms", need("broader")], rules.broader.max === 1
         ? "The more general term this one is a kind or part of: one, as this vocabulary is a strict tree. Leave empty for a top term."
         : "The more general term this one is a kind or part of. Leave empty for a top term.", picker(form, "broader", { ro, max: rules.broader.max }), "broader"),
@@ -354,6 +357,16 @@ function alsoClass(form) {
   return what.length ? h("p", { class: "ed-hint ed-whose" }, `The class has the same ${what.join(" and ")}, and changes with the term.`) : null;
 }
 
+/** Under the module, once it is another one: whether what the ontology has for the term goes along. */
+function classesAlong(form) {
+  const linked = form.isNew ? [] : linkedTo(O, [form.iri]);
+  const box = h("input", { type: "checkbox", name: "classes-along", checked: !editor.classesStay, onchange: () => { editor.classesStay = !box.checked; markDirty(); } });
+  const el = h("label", { class: "ed-check", hidden: true }, box, ` Also move ${linked.length === 1 ? `its ${what(O.items.get(linked[0]).kind)}` : "what it has in the ontology"}: ${linked.map((v) => O.name(v)).join(", ")}`);
+  const show = () => { el.hidden = form.module === form.home || !linked.some((v) => O.items.get(v).module !== form.module); };
+  show();
+  return { el: linked.length ? el : null, show };
+}
+
 /** What saving the term says: the message of the change, and what is said after it. */
 function savedWords(x, changes, both) {
   const { form, original, id } = x;
@@ -366,7 +379,7 @@ function savedWords(x, changes, both) {
   }
   const what = Vocabulary.describe({ ...original, module: form.module }, savedForm(x));
   return { moved, message: moved ? `Move "${name}" to ${moduleTitle}${what ? ` and change ${what}` : ""}` : `Change ${what || "details"} of "${name}"`,
-    said: moved ? `Moved ${the}"${name}" to ${moduleTitle}.` : `Saved ${the}"${name}".${followedWords(changes)}` };
+    said: moved ? `Moved ${the}"${name}"${alongWith(x).items.length ? " and its class" : ""} to ${moduleTitle}.` : `Saved ${the}"${name}".${followedWords(changes)}` };
 }
 
 /** The request from data that a new term answers, saved with it: {change, done()}, or null. */

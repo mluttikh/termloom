@@ -1,10 +1,10 @@
 // The head of a module's page and its views: its name, the row of views, and More actions.
 
 import { later } from "./termactions.js";
-import { addTerm, go } from "./nav.js";
+import { addTerm, facetHash, go } from "./nav.js";
 import { moreMenu } from "./parts.js";
 import { downloadSheet } from "./sheetview.js";
-import { canWrite, hasOntology, lastHash, moduleOf, patterns } from "./state.js";
+import { canWrite, hasOntology, lastHash, moduleOf, moduleTitle, patterns, S } from "./state.js";
 import { $, h } from "./ui.js";
 
 const MODULE_VIEWS = [["module", "Overview"], ["table", "Table"], ["board", "Board"]];
@@ -35,6 +35,8 @@ function moduleActions(id) {
   return [
     canWrite ? { label: "New group of terms", run: () => go(`newgroup=${id}`) } : null,
     { label: "Match with other vocabularies", run: () => go(`mapping=${id}`) },
+    canWrite && (S.modules.length > 1 || S.mode === "local") ? { label: "Move terms to another module…",
+      run: () => go(facetHash({ title: `${moduleTitle(id)}: all terms`, filters: { module: [id], kind: ["term"] } })) } : null,
     canWrite ? { label: "Find and replace…", run: () => later("askReplace")(id) } : null,
     { label: "Download for Excel", run: () => downloadSheet(id) },
     { label: "Download as CSV", run: () => downloadSheet(id, "csv") },

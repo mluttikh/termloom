@@ -4,6 +4,7 @@
 // and problems(), when they aren't the ones of a term.
 
 import { meaningChanges } from "./articleindex.js";
+import { linkedTo, movePlan } from "./bulk.js";
 import { articlesOn, explainedIn, loadStale } from "./articleparts.js";
 import { openBeside } from "./beside.js";
 import { dataEffects, usedBy, usesOf } from "./datause.js";
@@ -210,7 +211,18 @@ export function dataPlaces(data) {
 }
 
 /** The file changes that save the form of a term, or of a class, property or individual (word.js wordChanges). */
-export const termChanges = (x) => V.saveChanges(savedForm(x), { id: x.id || "new", file: x.file, had: x.original?.groups || [] });
+export const termChanges = (x) => {
+  const changes = V.saveChanges(savedForm(x), { id: x.id || "new", file: x.file, had: x.original?.groups || [] });
+  const more = V.asIf(changes, () => alongWith(x).changes);
+  return [...changes.filter((c) => !more.some((m) => m.path === c.path)), ...more.map((m) => ({ ...changes.find((c) => c.path === m.path), ...m }))];
+};
+/** What goes along when the form of a term says another module (bulk.js movePlan): its class and whatever else the ontology has for it. */
+export function alongWith(x) {
+  const { form } = x, none = { changes: [], items: [], problems: [] };
+  if (form.isNew || form.module === form.home || x.classesStay) return none;
+  const linked = linkedTo(O, [form.iri]).filter((v) => O.items.get(v).module !== form.module);
+  return linked.length ? movePlan(V, O, linked, form.module) : none;
+}
 export function itemChanges(x, form) {
   const id = x.id || "new", target = { ...O.tidy(form), iri: form.isNew ? O.iriFor(form.kind, id) : form.iri };
   const out = O.fileChanges(form.isNew ? null : O.items.get(form.iri), x.file, target, id);
