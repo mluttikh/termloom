@@ -201,9 +201,17 @@ export function saveFirst() {
 // -- changes to many terms at once ----------------------------------------------------------------------
 
 /** The text of a project file that the editor keeps, as it is now, or null. */
-function textNow(p) {
+export function textNow(p) {
   if (isAnswersPath(p)) return answersText(dataUse.find((s) => s.name === sourceOf(p))?.answers || {});
   return V.files.has(p) ? V.files.get(p).text : views.has(p) ? views.get(p) : guideFiles.has(p) ? guideFiles.get(p) : null;
+}
+
+/** A file as it is saved now: among the terms, or the views, the guide's answers or the answers to data teams. */
+export function putNow({ path, text }) {
+  if (isAnswersPath(path)) setAnswers(path, text);
+  else if (views.has(path) || isViewPath(path)) text === null ? views.delete(path) : views.set(path, text);
+  else if (isGuidePath(path)) setGuideFile(path, text);
+  else V.setFile(path, text);
 }
 
 /** Save many files in one commit, and show it: { path, text } each, text null to delete. What was done can be undone as a
@@ -216,7 +224,7 @@ export async function commitAll(changes, message, done, { then = null, undoes = 
     withSha.sort((a, b) => Number(a.text !== null) - Number(b.text !== null)); // what goes first: pallet.ttl may become Pallet.ttl
     const back = location.hash.slice(1);
     await B.commit(withSha.map(({ path, text, sha }) => ({ path, text, sha })), message);
-    for (const c of withSha) if (isAnswersPath(c.path)) setAnswers(c.path, c.text); else if (views.has(c.path) || isViewPath(c.path)) c.text === null ? views.delete(c.path) : views.set(c.path, c.text); else if (isGuidePath(c.path)) setGuideFile(c.path, c.text); else V.setFile(c.path, c.text);
+    for (const c of withSha) putNow(c);
     dlg.close();
     const action = { label: message, back, files: withSha.map(({ path, before, text }) => ({ path, before, after: text })) };
     if (!undoes) remember(sessionStorage, action);

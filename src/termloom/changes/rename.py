@@ -15,10 +15,14 @@ import json
 import re
 from dataclasses import dataclass, field
 from datetime import date
+from typing import TYPE_CHECKING
 
 from rdflib import Graph, URIRef
 
 from ..files.config import Config
+
+if TYPE_CHECKING:
+    from .move import Moved
 
 
 @dataclass
@@ -174,7 +178,7 @@ def _move_records(cfg: Config, out: Renamed) -> None:
     out.changes[there.relative_to(cfg.root).as_posix()] = text_of(merged([] if same else read(there), mine))
 
 
-def write(cfg: Config, result: Renamed) -> None:
+def write(cfg: Config, result: Renamed | Moved) -> None:
     from ..files.history import rename_case
 
     gone = [path for path, text in result.changes.items() if text is None]

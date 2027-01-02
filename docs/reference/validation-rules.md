@@ -693,6 +693,26 @@ With the reason, a reader can also decide about a case that the rule doesn't nam
 
 **How to fix it:** Forgotten? Give both the same definition. Meant to be different, because the class has to be more precise? Then say so: choose *Keep this one* in the class's form, or write `cmns-av:adaptedFrom` with the term in the class's file.
 
+### `class-other-module` { #class-other-module }
+
+**Info.** A class or property is in another module than the term it is linked to. People who look after the term then don't see its class. Somebody probably moved one of the two alone.
+
+**How to fix it:** Move the other too: with *Module* in its form, or with `termloom refactor move`. When all classes are meant to be in a module of their own, turn this check off.
+
+**Before**
+
+```turtle
+acmeo:Pallet rdfs:isDefinedBy acme:warehousing .
+```
+
+**After**
+
+```turtle
+acmeo:Pallet rdfs:isDefinedBy acme:shipping .
+```
+
+The term Pallet is in Shipping. Its class belongs beside it.
+
 ### `class-module` { #class-module }
 
 **Error.** A class or property doesn't say which module it belongs to.

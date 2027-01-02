@@ -976,7 +976,7 @@ termloom github waiting --escalate --dry-run
 
 ## refactor
 
-Change how the vocabulary is put together: its web address.
+Change how the vocabulary is put together: its web address, and what is in which module.
 
 ### refactor address
 
@@ -997,6 +997,30 @@ termloom refactor address https://w3id.org/acme/def/ --prefix acme
 | --- | --- |
 | `address` | The new address, such as https://w3id.org/acme/def/. |
 | `--prefix` `PREFIX` | Also another short name for it, such as acme in acme:pallet. Default: ``. |
+| `--dry-run` | Only show what would change. |
+
+### refactor move
+
+Move terms and classes to another module.
+
+Moves terms to another module, with the classes that are linked to them. Everything keeps its identifier, so links and data keep working. A new module: make it first, with 'termloom add module'.
+
+```
+termloom refactor move --to MODULE [--narrower] [--without-classes] [--dry-run] name [name \
+    ...]
+```
+
+```bash
+termloom refactor move pallet "Euro pallet" --to warehousing --dry-run
+termloom refactor move shipping-unit --to warehousing --narrower
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `name` | A term, class, property or individual: its name, identifier, prefix:name or IRI. |
+| `--to` `MODULE` | The module's identifier, as in ontology.yaml. |
+| `--narrower` | Also the narrower terms, as far as they are in the same module. |
+| `--without-classes` | Leave the classes of the terms where they are. |
 | `--dry-run` | Only show what would change. |
 
 ## ai

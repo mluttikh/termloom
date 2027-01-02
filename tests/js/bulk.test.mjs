@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
-import { mergePlan, deprecatePlan, moveBranchPlan, replacePlan, branchOf, writable } from "../../src/termloom/editor/bulk.js";
+import { Ontology } from "../../src/termloom/editor/ontology.js";
+import { mergePlan, deprecatePlan, movePlan, replacePlan, branchOf, writable } from "../../src/termloom/editor/bulk.js";
 
 const BASE = "https://example.org/t/";
 const settings = {
@@ -51,7 +52,7 @@ test("a term can't be merged into a term below it", () => {
 test("moving a branch moves the term and its narrower terms to the other module, keeping identifiers", () => {
   const V = new Vocabulary(settings, files());
   assert.deepEqual(branchOf(V, BASE + "lorry"), [BASE + "lorry", BASE + "tipper", BASE + "trailer"]);
-  const plan = moveBranchPlan(V, BASE + "lorry", "yard");
+  const plan = movePlan(V, new Ontology(V), branchOf(V, BASE + "lorry"), "yard");
   assert.deepEqual(plan.problems, []);
   assert.deepEqual(plan.changes.map((c) => [c.path, c.text === null]).sort(), [
     ["vocab/fleet/lorry.ttl", true], ["vocab/fleet/tipper.ttl", true], ["vocab/fleet/trailer.ttl", true],
@@ -61,7 +62,7 @@ test("moving a branch moves the term and its narrower terms to the other module,
   assert.deepEqual(V.terms.get(BASE + "lorry").broader, [BASE + "vehicle"]); // still under Vehicle, in the other module
   assert.match(V.files.get("vocab/yard/tipper.ttl").text, /skos:inScheme t:yard/);
   assert.doesNotMatch(V.files.get("vocab/yard/tipper.ttl").text, /t:fleet/);
-  assert.match(moveBranchPlan(V, BASE + "lorry", "yard").problems[0], /in that module already/);
+  assert.match(movePlan(V, new Ontology(V), [BASE + "lorry"], "yard").problems[0], /in that module already/);
 });
 
 test("find and replace changes names and keeps the old name as another name", () => {
@@ -136,4 +137,41 @@ test("a merged term's search-only names stay search-only, unless the other term 
   const text = V.files.get("vocab/fleet/truck.ttl").text;
   assert.match(text, /skos:hiddenLabel "lorrie"@en/);
   assert.doesNotMatch(text, /"hgv"@en/);
+});
+
+const withClass = () => ({ ...files(), "vocab/fleet/_ontology/Lorry.ttl": `${P}@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix o: <https://example.org/t/ontology/> .
+
+o:Lorry a owl:Class ; rdfs:label "Lorry"@en ; dcterms:subject t:lorry ; rdfs:isDefinedBy t:fleet .
+` });
+const LORRY = BASE + "ontology/Lorry";
+
+test("a selection moves with the classes of its terms, and with the answers to the guide's questions about them", () => {
+  const V = new Vocabulary({ ...settings, ontologyNs: BASE + "ontology/", individualsNs: BASE + "id/" }, withClass());
+  const O = new Ontology(V);
+  const no = (about) => ({ about: about.map((x) => BASE + x) });
+  const guide = { "guide/fleet.json": JSON.stringify({ "choose-classes": [no(["truck"]), no(["tipper"])], "relate-classes": [no(["lorry", "vehicle"])] }) };
+  const plan = movePlan(V, O, [BASE + "lorry", BASE + "tipper"], "yard", { guide });
+  assert.deepEqual(plan.problems, []);
+  assert.deepEqual([plan.terms, plan.items], [[BASE + "lorry", BASE + "tipper"], [LORRY]]);
+  const of = (path) => plan.changes.find((c) => c.path === path)?.text;
+  assert.equal(of("vocab/fleet/_ontology/Lorry.ttl"), null);
+  assert.match(of("vocab/yard/_ontology/Lorry.ttl"), /rdfs:isDefinedBy t:yard/);
+  const about = (path) => Object.fromEntries(Object.entries(JSON.parse(of(path))).map(([k, xs]) => [k, xs.map((x) => x.about.map((v) => v.slice(BASE.length)))]));
+  assert.deepEqual(about("guide/yard.json"), { "choose-classes": [["tipper"]], "relate-classes": [["lorry", "vehicle"]] });
+  assert.deepEqual(about("guide/fleet.json"), { "choose-classes": [["truck"]], "relate-classes": [["lorry", "vehicle"]] }); // Vehicle stayed: either may ask
+  apply(V, plan.changes.filter((c) => c.path.endsWith(".ttl")));
+  assert.equal(O.items.get(LORRY).module, "yard");
+  assert.match(movePlan(V, O, [BASE + "lorry"], "nowhere").problems[0], /Unknown module/);
+  assert.deepEqual(movePlan(V, O, [BASE + "lorry", BASE + "trailer"], "yard").terms, [BASE + "trailer"]); // the other is there already
+});
+
+test("the classes stay when that is asked, and a class moves alone", () => {
+  const V = new Vocabulary({ ...settings, ontologyNs: BASE + "ontology/", individualsNs: BASE + "id/" }, withClass());
+  const O = new Ontology(V);
+  assert.deepEqual(movePlan(V, O, [BASE + "lorry"], "yard", { classes: false }).items, []);
+  const alone = movePlan(V, O, [LORRY], "yard");
+  assert.deepEqual([alone.terms, alone.items], [[], [LORRY]]);
 });

@@ -3,6 +3,7 @@
 import { blobSha, moduleRequest } from "./backends.js";
 import { projectChecks, reportChecks } from "./checking.js";
 import { slugify } from "./model.js";
+import { MOVE_KEY } from "./termactions.js";
 import { moduleHead } from "./modulehead.js";
 import { guideSection } from "./guideview.js";
 import { facetHash, mayChange, renderTree } from "./nav.js";
@@ -132,14 +133,15 @@ function guidanceSection(id) {
 }
 let questionsLoaded = false;
 
+
 /**
  * New module… (the last card under Modules in the Workspace, and the palette). A module is the project's
  * structure, which its maintainers look after (ontology.yaml): on this computer the editor makes it as
  * `termloom add module` does (editing.py add_module); on the published editor, whose modules come from the
  * build, it opens a request to the maintainers as a GitHub issue, with the command to run (backends.js
- * moduleRequest).
+ * moduleRequest). `move`: what to move to it then: the window for that opens once the editor has loaded again (takeUpMove).
  */
-export function newModuleDialog() {
+export function newModuleDialog(move = null) {
   const local = S.mode === "local";
   if (local && !mayChange()) return;
   if (local && isDirty()) return saveFirst(); // the editor reloads with the new module
@@ -203,6 +205,7 @@ export function newModuleDialog() {
     try {
       const made = await B.addModule(answers);
       panel.close();
+      if (move) try { sessionStorage.setItem(MOVE_KEY, JSON.stringify({ ...move, module: made.id })); } catch { /* private mode: choose them again */ }
       location.hash = `module=${encodeURIComponent(made.id)}`;
       location.reload(); // the settings and the files, with the new module
     } catch (e) {

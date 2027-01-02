@@ -2,10 +2,11 @@
 
 import { blobSha, ConflictError } from "./backends.js";
 import { reportChecks } from "./checking.js";
-import { articlesAfterSave, updateFormState } from "./formview.js";
+import { alongWith, articlesAfterSave, updateFormState } from "./formview.js";
+import { movedAnswers } from "./guideanswers.js";
 import { go, pageHash } from "./nav.js";
-import { nothingToSave, refreshChanges, savedAt, saveStatus } from "./saving.js";
-import { B, editor, parked, setState, V } from "./state.js";
+import { nothingToSave, putNow, refreshChanges, savedAt, saveStatus, textNow } from "./saving.js";
+import { B, editor, guideFiles, parked, setState } from "./state.js";
 import { failed, notice, toast } from "./ui.js";
 import { wordChanges } from "./word.js";
 
@@ -30,8 +31,14 @@ export async function saveWord() {
     return go(wrong.at);
   }
   const answer = await list.find((x) => x.answer)?.answer();
-  const before = (p) => V.files.get(p)?.text ?? null;
-  const texts = wordChanges(list).filter((c) => c.text !== before(c.path));
+  const before = textNow;
+  // What goes to another module takes the guide's answers about it along, one module after the other.
+  const answers = new Map(guideFiles);
+  for (const x of list.filter((y) => !y.form.isNew && y.form.home && y.form.module !== y.form.home)) {
+    for (const c of movedAnswers(Object.fromEntries(answers), [x.form.iri, ...(x.kind === "term" ? alongWith(x).items : [])], x.form.module)) c.text === null ? answers.delete(c.path) : answers.set(c.path, c.text);
+  }
+  const guide = [...new Set([...guideFiles.keys(), ...answers.keys()])].map((path) => ({ path, text: answers.get(path) ?? null }));
+  const texts = [...wordChanges(list), ...guide].filter((c) => c.text !== before(c.path));
   const clean = () => { for (const x of list) x.dirty = false; setState({ parked: [] }); };
   if (!texts.length && !answer) {
     clean();
@@ -50,7 +57,7 @@ export async function saveWord() {
     const ai = list.flatMap((x, i) => (x.aiUsed || []).map((u) => ({ ...u, entity: keys[i] })));
     await B.commit(answer ? [...changes, answer.change] : changes, message, ai, list.flatMap((x) => x.aiDiscarded || []));
     for (const x of list) { x.aiUsed = []; x.aiDiscarded = []; }
-    for (const c of changes) V.setFile(c.path, c.text);
+    for (const c of changes) putNow(c);
     answer?.done();
     clean();
     if (at) at.saving = false;

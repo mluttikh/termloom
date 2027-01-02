@@ -2,13 +2,13 @@
 // merge, deprecate, change the identifier, move a branch, replace words, add to a group; and deleting a term.
 
 import { ConflictError } from "./backends.js";
-import { branchOf, deprecatePlan, mergePlan, moveBranchPlan, renamePlan, replacePlan } from "./bulk.js";
+import { branchOf, deprecatePlan, linkedTo, mergePlan, movePlan, renamePlan, replacePlan } from "./bulk.js";
 import { answersPath, answersText } from "./answers.js";
 import { dataVerdict } from "./checking.js";
 import { usedBy, usesOf } from "./datause.js";
 import { FIELDS } from "./fields.js";
 import { changeMembers } from "./groups.js";
-import { go } from "./nav.js";
+import { go, newModule } from "./nav.js";
 import { busy, closeButton, dialog, listOf, plural } from "./parts.js";
 import { commitAll, refreshChanges, saveFirst } from "./saving.js";
 import { nosText, readNos } from "./guideanswers.js";
@@ -245,39 +245,69 @@ export function askRename() {
   input.select();
 }
 
-/** Move the open term and its narrower terms to another module. */
-export function askMoveBranch() {
+/** Move the open term to another module. */
+export function askMoveTerm() {
   if (!editor || editor.form.isNew) return;
-  if (isDirty()) return saveFirst();
-  const top = editor.form.iri;
-  const name = V.label(top);
-  const branch = branchOf(V, top);
-  const here = V.terms.get(top).module;
-  const others = S.modules.filter((m) => m.id !== here);
-  const select = h("select", { class: "ed-input" }, others.map((m) => h("option", { value: m.id }, m.title)));
-  const problems = h("ul", { class: "ed-problems" });
-  const move = h("button", { class: "ed-btn primary", type: "button" }, "Move");
-  const check = () => {
-    const plan = moveBranchPlan(V, top, select.value);
-    problems.replaceChildren(...plan.problems.map((p) => h("li", { class: "error" }, p)));
-    move.disabled = plan.problems.length > 0;
-    return plan;
-  };
-  select.addEventListener("change", check);
-  move.addEventListener("click", async () => {
-    const plan = check();
-    if (plan.problems.length) return;
-    const title = moduleTitle(select.value);
-    busy(move, "Moving…");
-    if (await commitAll(plan.changes, `Move "${name}" and its narrower terms to ${title}`, `Moved ${plural(branch.length, "term")} to ${title}.`)) go(`term=${encodeURIComponent(V.terms.get(top).id)}`);
-  });
-  dialog(h("h2", {}, `Move "${name}" with its narrower terms`),
-    h("p", {}, `Moves ${plural(branch.length, "term")} to another module: `, branch.slice(0, 10).map((i) => V.label(i)).join(", "), branch.length > 10 ? ", …" : "", "."),
-    h("label", { class: "ed-field" }, h("span", {}, "To module"), select),
-    h("p", { class: "small muted" }, `They keep their identifiers, so links keep working. "${name}" stays under its broader terms.`),
-    problems, h("div", { class: "ed-actions" }, move, closeButton()));
-  check();
+  askMove([editor.form.iri], { narrower: true });
 }
+
+/** Move terms, classes, properties and individuals (IRIs) to another module, or to a new one made for them. `narrower` and `classes`:
+ * whether the narrower terms, and what the ontology has for the terms, go along at first; `module`: the one that is chosen at first. */
+export function askMove(keys, { narrower = false, classes = true, module = "" } = {}) {
+  if (isDirty()) return saveFirst();
+  const nameOf = (v) => (V.terms.has(v) ? V.label(v) : O.name(v));
+  const chosen = keys.filter((v) => V.terms.has(v) || O.items.has(v));
+  if (!chosen.length) return;
+  const one = chosen.length === 1;
+  const below = [...new Set(chosen.filter((v) => V.terms.has(v)).flatMap((v) => branchOf(V, v)))].filter((v) => !chosen.includes(v));
+  const here = new Set(chosen.map((v) => (V.terms.get(v) || O.items.get(v)).module));
+  const others = S.modules.filter((m) => here.size > 1 || !here.has(m.id));
+  const fresh = S.mode === "local" ? h("option", { value: NEW_MODULE }, "A new module…") : null;
+  const select = h("select", { class: "ed-input" }, others.map((m) => h("option", { value: m.id, selected: m.id === module }, m.title)), fresh);
+  const few = (xs) => `${xs.slice(0, 8).map(nameOf).join(", ")}${xs.length > 8 ? ` and ${xs.length - 8} more` : ""}`;
+  const box = (checked) => {
+    const input = h("input", { type: "checkbox", checked, onchange: () => update() }), text = h("span", {});
+    const el = h("label", { class: "ed-check" }, input, " ", text);
+    return { el, get on() { return input.checked; }, say(things, words) { el.hidden = !things.length; text.textContent = `${words}: ${few(things)}`; } };
+  };
+  /** "Pallet", "2 terms", "3 classes", "4 terms and classes" */
+  const counted = (xs) => {
+    const terms = xs.filter((v) => V.terms.has(v)).length, kinds = new Set(xs.filter((v) => !V.terms.has(v)).map((v) => what(O.items.get(v).kind)));
+    const rest = kinds.size === 1 ? { class: "classes", property: "properties", individual: "individuals" }[[...kinds][0]] : "things in the ontology";
+    return xs.length === 1 ? `"${nameOf(xs[0])}"` : !kinds.size ? plural(terms, "term") : `${xs.length} ${terms ? "terms and " : ""}${rest}`;
+  };
+  const withNarrower = box(narrower), withClasses = box(classes);
+  const problems = h("ul", { class: "ed-problems" }), total = h("p", { class: "small muted" });
+  const go_ = h("button", { class: "ed-btn primary", type: "button" }, "Move");
+  let plan = null;
+  const update = () => {
+    const all = [...chosen, ...(withNarrower.on ? below : [])];
+    withNarrower.say(below, `Also ${below.length === 1 ? "the narrower term" : `the ${below.length} narrower terms`}`);
+    const linked = linkedTo(O, all.filter((v) => V.terms.has(v))).filter((v) => !all.includes(v));
+    withClasses.say(linked, `Also ${linked.length === 1 ? `the ${what(O.items.get(linked[0]).kind)}` : `the ${counted(linked)}`} in the ontology`);
+    const makes = select.value === NEW_MODULE;
+    plan = makes ? null : movePlan(V, O, all, select.value, { classes: withClasses.on, guide: Object.fromEntries(guideFiles) });
+    problems.replaceChildren(...(plan ? plan.problems : []).map((p) => h("li", { class: "error" }, p)));
+    go_.textContent = makes ? "Make the module…" : "Move";
+    go_.disabled = !select.value || !!plan?.problems.length;
+    const stays = plan ? all.length + (withClasses.on ? linked.length : 0) - plan.terms.length - plan.items.length : 0;
+    total.textContent = makes ? "First you give the new module a name. Then this window opens again, with the same choice."
+      : `Everything keeps its identifier and its links, so nothing that refers to it changes.${stays && !plan.problems.length ? ` ${plural(stays, "thing")} of these ${stays === 1 ? "is" : "are"} there already.` : ""}`;
+  };
+  select.addEventListener("change", update);
+  go_.addEventListener("click", async () => {
+    if (!plan) { $("#ed-dialog").close(); return newModule({ keys: chosen, narrower: withNarrower.on, classes: withClasses.on }); }
+    const title = moduleTitle(select.value), moved = counted([...plan.terms, ...plan.items]);
+    busy(go_, "Moving…");
+    await commitAll(plan.changes, `Move ${moved}${one && plan.terms.length + plan.items.length > 1 ? ` (${nameOf(chosen[0])} and what goes with it)` : ""} to ${title}`, `Moved ${moved} to ${title}.`);
+  });
+  dialog(h("h2", {}, `Move ${counted(chosen)} to another module`),
+    ...(one ? [] : [h("p", {}, `${few(chosen)}.`)]),
+    h("label", { class: "ed-field" }, h("span", {}, "To module"), select),
+    withNarrower.el, withClasses.el, problems, total, h("div", { class: "ed-actions" }, go_, closeButton()));
+  update();
+}
+const NEW_MODULE = "+";
 
 /** Find and replace in a module's names, other names and definitions. */
 export function askReplace(moduleId) {

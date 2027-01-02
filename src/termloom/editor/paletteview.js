@@ -66,7 +66,7 @@ function actions() {
     add("Add a narrower term", () => addTerm({ module: term.module, broader: [term.iri] }), "", canWrite, { also: "child sub-term below under" });
     add("Merge this term into another…", inIt(later("askMerge")), "", canWrite, { also: "duplicate combine same", rare: true });
     add("Deprecate this term…", inIt(later("askDeprecate")), "", canWrite && !["deprecated", "withdrawn"].includes(V.terms.get(term.iri)?.status), { also: "retire obsolete outdated replace replaced", rare: true });
-    add("Move this term with its narrower terms…", inIt(later("askMoveBranch")), "", canWrite && S.modules.length > 1, { also: "branch relocate another module", rare: true });
+    add("Move this term to another module…", inIt(later("askMoveTerm")), "", canWrite && (S.modules.length > 1 || S.mode === "local"), { also: "branch narrower relocate refactor", rare: true });
     add("Change the identifier of this term…", inIt(later("askRename")), "", canWrite && !["deprecated", "withdrawn"].includes(V.terms.get(term.iri)?.status), { also: "rename id iri slug address", rare: true });
     add("Delete this term…", inIt(later("askDelete")), "", canWrite, { also: "remove erase", rare: true });
     add("View this term on the website", () => window.open(termUrl(V.terms.get(term.iri)?.id || ""), "_blank", "noopener"), "", true, { also: "published page open", rare: true });
@@ -89,6 +89,8 @@ function actions() {
   add(`${title}: board`, () => go(`board=${module}`), "", true, { also: "kanban status columns" });
   add(`${title}: match with other vocabularies`, () => go(`mapping=${module}`), "", true, { also: "mapping map link align exact close skos", rare: true });
   add(`${title}: find and replace…`, () => later("askReplace")(module), "", canWrite, { also: "rename search bulk change", rare: true });
+  add("Move terms to another module…", () => go(facetHash({ title: `${title}: all terms`, filters: { module: [module], kind: ["term"] } })), "",
+    canWrite && (S.modules.length > 1 || S.mode === "local"), { also: "refactor reorganise split choose select", rare: true });
   add(`${title}: download for Excel`, () => load("sheets").then((x) => x.downloadSheet(module), (e) => failed("Could not make the sheet", e)), "", true, { also: "export xlsx spreadsheet save", rare: true });
   add(`${title}: import a spreadsheet…`, () => { go(`module=${module}`); setTimeout(() => $("#ed-content .ed-sheet input[type=file]")?.click(), 50); }, "", canWrite, { also: "upload xlsx csv excel load", rare: true });
   add(`${title}: ontology`, () => go(`onto=${module}`), "", hasOntology(module), { also: "classes properties owl" });
@@ -96,7 +98,7 @@ function actions() {
   add("New class", () => go(`newclass=${module}`), "", canWrite && hasOntology(module), { also: "add create owl", rare: true });
   add("New property", () => go(`newproperty=${module}`), "", canWrite && hasOntology(module), { also: "add create relation attribute owl", rare: true });
   add("New individual", () => go(`newindividual=${module}`), "", canWrite && O.classes().length > 0, { also: "add create instance example", rare: true });
-  add(S.mode === "local" ? "New module…" : "Ask for a new module…", newModule, "", canAddModule(), { also: "add create", rare: true });
+  add(S.mode === "local" ? "New module…" : "Ask for a new module…", () => newModule(), "", canAddModule(), { also: "add create", rare: true });
   add("Change the web address of the identifiers…", () => load("settings").then((x) => x.askAddress(), (e) => failed("Could not open the panel", e)), "",
     S.mode === "local" && canWrite && Array.isArray(S.released) && !S.released.length, { also: "base iri namespace prefix refactor", rare: true });
   add("Workspace: what needs doing", () => go(""), "", true, { also: "home start dashboard to do todo" });

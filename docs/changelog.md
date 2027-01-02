@@ -29,6 +29,9 @@ when they do.
   release. See [Change the web address](guides/stewards/publishing.md#change-the-web-address).
 - **One Undo for a whole action.** Another identifier, a merge, a move, or find and replace changes many files. *Undo* in the message, or in *Changes*, now puts all of them back. Before, each
   file had its own, and undoing one could leave others pointing to a term that was gone.
+- **Move several terms to another module at once.** Tick them in *Find and filter*, and choose the module, or make a new one for them on your own computer. Or use
+  `termloom refactor move pallet parcel --to warehousing`. The classes that are linked to the terms go along, also when you choose another module in a term's form. Before, they stayed behind and nothing
+  said so; now the check [`class-other-module`](reference/validation-rules.md#class-other-module) does. See [Move terms to another module](guides/editor/whole-module.md#move-terms).
 - **`published_before`** in `ontology.yaml` says that others used the vocabulary before it came into termloom, so every identifier is permanent from the start. `termloom init --from` sets it.
 - **A module can have its own address**, with `iri` in `ontology.yaml`, for a vocabulary whose address isn't the start of the identifiers and a name.
 

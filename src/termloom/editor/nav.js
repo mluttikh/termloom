@@ -72,5 +72,7 @@ export function readingKey() {
   return location.hash === at || location.hash.startsWith(`${at}&`) ? pageKey : null;
 }
 
-/** New module…: its dialog comes with the module's page, which loads when it is first needed. */
-export const newModule = () => load("module").then((x) => x.newModuleDialog(), (e) => failed("Could not open the panel", e));
+/** New module…: its dialog comes with the module's page, which loads when it is first needed. `move`: what to move to it afterwards
+ * (bulkview.js askMove).
+ * @param {{keys: string[], narrower: boolean, classes: boolean} | null} [move] */
+export const newModule = (move = null) => load("module").then((x) => x.newModuleDialog(move), (e) => failed("Could not open the panel", e));

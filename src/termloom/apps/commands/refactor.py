@@ -6,7 +6,8 @@ from . import Stop, config_of, group, tell
 
 
 def options_refactor(sub) -> None:
-    group(sub, "refactor", "change how the vocabulary is put together: its web address", [options_address])
+    group(sub, "refactor", "change how the vocabulary is put together: its web address, and what is in which module",
+          [options_address, options_move])
 
 
 def options_address(sub) -> None:
@@ -18,6 +19,41 @@ def options_address(sub) -> None:
     s.add_argument("--prefix", default="", help="also another short name for it, such as acme in acme:pallet")
     s.add_argument("--dry-run", action="store_true", help="only show what would change")
     s.set_defaults(func=cmd_address)
+
+
+def options_move(sub) -> None:
+    s = sub.add_parser("move", help="move terms and classes to another module",
+                       description="Moves terms to another module, with the classes that are linked to them. Everything keeps its identifier, so links and data "
+                                   "keep working. A new module: make it first, with 'termloom add module'.")
+    s.add_argument("names", metavar="name", nargs="+", help="a term, class, property or individual: its name, identifier, prefix:name or IRI")
+    s.add_argument("--to", required=True, metavar="MODULE", help="the module's identifier, as in ontology.yaml")
+    s.add_argument("--narrower", action="store_true", help="also the narrower terms, as far as they are in the same module")
+    s.add_argument("--without-classes", action="store_true", help="leave the classes of the terms where they are")
+    s.add_argument("--dry-run", action="store_true", help="only show what would change")
+    s.set_defaults(func=cmd_move)
+
+
+def cmd_move(args) -> int:
+    from ...changes.move import move
+    from ...changes.rename import write
+
+    cfg = config_of(args)
+    found = move(cfg, args.names, args.to, narrower=args.narrower, classes=not args.without_classes)
+    if found.problems:
+        raise Stop("\n".join(found.problems))
+    tell(args, to=args.to, terms=[x["iri"] for x in found.terms], classes=[x["iri"] for x in found.items])
+    title = cfg.module(args.to).title
+    for what, things in (("Terms", found.terms), ("Classes and others", found.items)):
+        if things:
+            print(f"{what} to {title}: {', '.join(x['name'] for x in things)}.")
+    for path in sorted(found.changes):
+        print(f"  {path}" + ("  (goes)" if found.changes[path] is None else ""))
+    if args.dry_run:
+        print(f"Would change {len(found.changes)} files (nothing written: --dry-run).")
+        return 0
+    write(cfg, found)
+    print("Run 'termloom check', then commit on a branch and open a pull request. Every identifier is the same as before.")
+    return 0
 
 
 def cmd_address(args) -> int:

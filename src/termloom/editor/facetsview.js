@@ -7,7 +7,7 @@ import { facetCounts, FACETS, filterRows, queryOrder, readView, VALUE_NAMES, vie
 import { facetHash, itemHref, renderTree } from "./nav.js";
 import { closeButton, dialog } from "./parts.js";
 import { refreshChanges } from "./saving.js";
-import { B, canWrite, checksRun, lastHash, moduleTitle, O, setState, V, views } from "./state.js";
+import { B, canWrite, checksRun, lastHash, moduleTitle, O, S, setState, V, views } from "./state.js";
 import { VirtualList } from "./tree.js";
 import { $, h, toast } from "./ui.js";
 
@@ -44,11 +44,15 @@ export function renderFacets(state) {
   const side = h("aside", { class: "ed-facets", "aria-label": "Filters" });
   const body = h("div", { class: "ed-ftable-body", tabindex: "-1" });
   const list = new VirtualList(body, { rowHeight: 34, draw: drawFacetRow });
+  const ticks = canWrite && !!B, ticked = new Set(); // what is chosen, to move or to add to a group
+  let shownKeys = [];
+  const tickAll = h("input", { type: "checkbox", "aria-label": "Choose everything in the list",
+    onchange: () => { for (const k of shownKeys) tickAll.checked ? ticked.add(k) : ticked.delete(k); draw(); } });
   const actions = h("div", { class: "ed-ftable-actions" });
-  $("#ed-content").replaceChildren(h("div", { class: "ed-ftable" }, head, sub,
+  $("#ed-content").replaceChildren(h("div", { class: `ed-ftable${ticks ? " ticks" : ""}` }, head, sub,
     h("div", { class: "ed-ftable-tools" }, query, sort), actions,
     h("div", { class: "ed-ftable-main" }, side, h("div", { class: "ed-ftable-grid", role: "table", "aria-label": "Results" },
-      h("div", { class: "ed-frow ed-fhead", role: "row" }, ["Name", "Kind", "Module", "Status", "Problems", "Definition"].map((c) => h("span", { role: "columnheader" }, c))),
+      h("div", { class: "ed-frow ed-fhead", role: "row" }, ticks ? h("span", { role: "columnheader" }, tickAll) : null, ["Name", "Kind", "Module", "Status", "Problems", "Definition"].map((c) => h("span", { role: "columnheader" }, c))),
       body))));
 
   function drawFacetRow(r) {
@@ -56,6 +60,8 @@ export function renderFacets(state) {
     const href = onto ? itemHref(r.key) : `#term=${encodeURIComponent(V.terms.get(r.key)?.id || "")}`;
     const worst = r.problems.find((p) => p.severity === r.severity);
     return h("div", { class: "ed-frow", role: "row" },
+      ticks ? h("span", { role: "cell" }, h("input", { type: "checkbox", checked: ticked.has(r.key), "aria-label": `Choose ${r.name}${r.kind === "term" ? "" : ` (${KIND_WORDS[r.kind] || r.kind})`}`,
+        onchange: (e) => { e.target.checked ? ticked.add(r.key) : ticked.delete(r.key); drawActions(); } })) : null,
       h("span", { role: "cell" }, h("a", { href }, r.name), r.changed ? h("span", { class: "ed-dot", title: "Changed" }, "●") : null, r.feedback ? h("span", { class: "ed-badge", title: `${r.feedback} open feedback` }, String(r.feedback)) : null),
       h("span", { role: "cell", class: "muted" }, KIND_WORDS[r.kind] || r.kind),
       h("span", { role: "cell", class: "muted" }, moduleTitle(r.module)),
@@ -103,11 +109,24 @@ export function renderFacets(state) {
     }).filter(Boolean));
     list.show(shown);
     if (!shown.length) body.querySelector(".ed-vlist").replaceChildren(h("p", { class: "muted", style: "padding: 12px" }, "Nothing matches these filters."));
-    const terms = shown.filter((r) => r.kind === "term" && V.terms.has(r.key)).map((r) => r.key);
+    shownKeys = shown.map((r) => r.key);
+    const seen = new Set(shownKeys);
+    for (const k of ticked) if (!seen.has(k)) ticked.delete(k); // only what the list has is chosen
+    drawActions();
+  }
+
+  function drawActions() {
+    const n = ticked.size;
+    tickAll.checked = n > 0 && n === shownKeys.length;
+    tickAll.indeterminate = n > 0 && n < shownKeys.length;
+    const terms = (n ? [...ticked] : shownKeys).filter((k) => V.terms.has(k));
     actions.replaceChildren(...[
+      n ? h("span", { class: "ed-fchosen", role: "status" }, `${n} chosen`) : null,
+      n && (S.modules.length > 1 || S.mode === "local") ? h("button", { class: "ed-btn", type: "button", onclick: () => later("askMove")([...ticked]) }, "Move to another module…") : null,
+      ticks && terms.length ? h("button", { class: "ed-btn", type: "button", onclick: () => later("askAddToGroup")(terms) },
+        `Add ${n ? (terms.length === 1 ? "the chosen term" : `the ${terms.length} chosen terms`) : terms.length === 1 ? "this term" : `these ${terms.length} terms`} to a group…`) : null,
+      n ? h("button", { class: "ed-btn link", type: "button", onclick: () => { ticked.clear(); draw(); } }, "Choose none") : null,
       h("button", { class: "ed-btn", type: "button", onclick: copyLink }, "Copy link"),
-      canWrite && B && terms.length ? h("button", { class: "ed-btn", type: "button", onclick: () => later("askAddToGroup")(terms) },
-        `Add ${terms.length === 1 ? "this term" : `these ${terms.length} terms`} to a group…`) : null,
       canWrite && B ? h("button", { class: "ed-btn", type: "button", onclick: () => saveView(false) }, st.view ? "Save as a new view…" : "Save as a view…") : null,
       canWrite && B && st.view ? h("button", { class: "ed-btn primary", type: "button", onclick: () => saveView(true) }, "Update this view") : null].filter(Boolean));
   }
