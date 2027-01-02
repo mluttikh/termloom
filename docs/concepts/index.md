@@ -12,4 +12,5 @@ colleagues, or decide whether termloom fits.
 - [Statuses](statuses.md): draft, approved, deprecated, withdrawn.
 - [How changes flow](how-changes-flow.md): from a comment on the website to a published change.
 - [Previews](previews.md): a website for every proposed change.
+- [Semantic layer, context layer, context graph](context-layer.md): what these words mean, and where termloom fits.
 - [Company GitHub](company-github.md): the rules termloom follows so that it works in large organisations.

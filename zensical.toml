@@ -121,6 +121,7 @@ nav = [
     "concepts/statuses.md",
     "concepts/how-changes-flow.md",
     "concepts/previews.md",
+    "concepts/context-layer.md",
     "concepts/company-github.md",
   ] },
   { "Reference" = [
