@@ -36,7 +36,7 @@ class NewAddress:
     elsewhere: list[str] = field(default_factory=list)  # what has to be done in other places, in sentences
 
 
-def _files(config: Config) -> list[str]:
+def project_files(config: Config) -> list[str]:
     """The project's own files, relative to it: those Git has or would take, or all when there is no Git."""
     root = config.root.resolve()
     try:
@@ -136,7 +136,7 @@ def change_address(config: Config, base: str, prefix: str = "") -> NewAddress:
 
     out = NewAddress(config.base_iri, base, config.prefix, prefix, {CONFIG_FILE: after})
     swap, outside = _replacer(config, new), set(external_files(config))
-    for name in _files(config):
+    for name in project_files(config):
         path = config.root / name
         if name == CONFIG_FILE or path.resolve() in outside or path.is_symlink() or not path.is_file():
             continue

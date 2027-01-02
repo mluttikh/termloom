@@ -377,6 +377,16 @@ def address_before(config: Config) -> str:
     return m[1] if m and m[1] != config.base_iri else ""
 
 
+def modules_before(config: Config) -> list[dict]:
+    """The modules of Git's last version that are gone or in another folder now: renamed, joined or removed. [{id, title, path}]"""
+    try:
+        before = config_at_revision(config, "HEAD")
+    except (RuntimeError, OSError, ValueError):  # no Git here, or settings that can't be read
+        return []
+    now = {(m.id, m.path) for m in config.modules}
+    return [{"id": m.id, "title": m.title, "path": m.path.strip("/")} for m in before.modules if (m.id, m.path) not in now]
+
+
 def config_at_revision(config: Config, rev: str) -> Config:
     """The project's settings as they were at a Git revision; `config` when it had none yet (a new project)."""
     from .config import CONFIG_FILE, load_config

@@ -38,6 +38,7 @@ function moduleActions(id) {
     canWrite && (S.modules.length > 1 || S.mode === "local") ? { label: "Move terms to another module…",
       run: () => go(facetHash({ title: `${moduleTitle(id)}: all terms`, filters: { module: [id], kind: ["term"] } })) } : null,
     canWrite ? { label: "Find and replace…", run: () => later("askReplace")(id) } : null,
+    canWrite ? { label: "Rename, join or remove the module…", run: () => go("reorganise") } : null,
     { label: "Download for Excel", run: () => downloadSheet(id) },
     { label: "Download as CSV", run: () => downloadSheet(id, "csv") },
     canWrite ? { label: "Import a spreadsheet…", run: importSheet } : null,

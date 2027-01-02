@@ -32,6 +32,10 @@ when they do.
 - **Move several terms to another module at once.** Tick them in *Find and filter*, and choose the module, or make a new one for them on your own computer. Or use
   `termloom refactor move pallet parcel --to warehousing`. The classes that are linked to the terms go along, also when you choose another module in a term's form. Before, they stayed behind and nothing
   said so; now the check [`class-other-module`](reference/validation-rules.md#class-other-module) does. See [Move terms to another module](guides/editor/whole-module.md#move-terms).
+- **Rename, join and remove modules.** `termloom refactor module warehousing storage`, `termloom refactor join warehousing shipping` and `termloom refactor remove returns` change the folder, `ontology.yaml` and
+  everything that is named after the module. No term gets another identifier. In the editor on your own computer they are on the new page *Reorganise*, with the other actions of this kind. It
+  isn't in the navigation: open it with ⌘K, in *Settings* or under a module's *More actions*. Until the first release that has the module; its name can always change. See
+  [Rename, join or remove a module](guides/editor/whole-module.md#reorganise).
 - **`published_before`** in `ontology.yaml` says that others used the vocabulary before it came into termloom, so every identifier is permanent from the start. `termloom init --from` sets it.
 - **A module can have its own address**, with `iri` in `ontology.yaml`, for a vocabulary whose address isn't the start of the identifiers and a name.
 

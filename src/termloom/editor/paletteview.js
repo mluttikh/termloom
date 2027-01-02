@@ -99,6 +99,7 @@ function actions() {
   add("New property", () => go(`newproperty=${module}`), "", canWrite && hasOntology(module), { also: "add create relation attribute owl", rare: true });
   add("New individual", () => go(`newindividual=${module}`), "", canWrite && O.classes().length > 0, { also: "add create instance example", rare: true });
   add(S.mode === "local" ? "New module…" : "Ask for a new module…", () => newModule(), "", canAddModule(), { also: "add create", rare: true });
+  add("Reorganise: modules, and the web address", () => go("reorganise"), "", true, { also: "refactor rename join merge split remove delete module move terms restructure", rare: true });
   add("Change the web address of the identifiers…", () => load("settings").then((x) => x.askAddress(), (e) => failed("Could not open the panel", e)), "",
     S.mode === "local" && canWrite && Array.isArray(S.released) && !S.released.length, { also: "base iri namespace prefix refactor", rare: true });
   add("Workspace: what needs doing", () => go(""), "", true, { also: "home start dashboard to do todo" });

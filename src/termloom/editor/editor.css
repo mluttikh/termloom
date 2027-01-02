@@ -969,6 +969,7 @@ h2 > .ed-pencil { margin-left: 8px; vertical-align: middle; }
 .ed-settings-group > h2 { font-size: var(--text-md); margin: 0 0 2px; }
 .ed-setting { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 24px; padding: 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .ed-setting h3 { font-size: var(--text-base); margin: 0 0 2px; color: var(--ink); }
+.ed-reorganise-do { display: flex; flex-wrap: wrap; gap: 8px; }
 .ed-setting-text { flex: 1 1 320px; min-width: 0; }
 .ed-setting-text p { margin: 0; }
 .ed-choice { flex: none; }

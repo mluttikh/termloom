@@ -38,6 +38,7 @@ DRY = {
     "import-sheet": [["sheet", "import", "{tmp}/sheet.csv", "--module", "shipping"]],
     "new-from-pattern": [["sheet", "fill", "container-size", "{tmp}/pattern.csv"]],
     "rename": [["rename", "pallet", "load-pallet"]],
+    "modules": [["refactor", "module", "warehousing", "storage"], ["refactor", "join", "warehousing", "shipping"]],
     "move": [["refactor", "move", "pallet", "--to", "warehousing"]],
     "address": [["refactor", "address", "https://w3id.org/acme/def/", "--prefix", "freight"]],
     "set": [["set", "pallet", "--status", "draft", "--add", "related", "Parcel"]],
@@ -53,7 +54,8 @@ DRY = {
     "owners": [["github", "owners"]],
     "record": [["ai", "record", "prune"]],
 }
-ELSEWHERE = {("ci", "accept"), ("propose",), ("release",), ("init",),  # test_suggestions.py, test_lookup.py, test_conduct.py
+ELSEWHERE = {("refactor", "remove"),  # the demo has no empty module: test_modules.py
+             ("ci", "accept"), ("propose",), ("release",), ("init",),  # test_suggestions.py, test_lookup.py, test_conduct.py
              ("data",), ("source", "check"),  # they ask other places: test_conduct.py
              *(("github", x) for x in ("setup", "reviews", "waiting")), ("ai", "suggest"), *(("ci", x) for x in ("route", "pages", "comment", "notify", "triage"))}
 

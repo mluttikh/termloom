@@ -45,6 +45,15 @@ export async function showChanges(again = null) {
     }
   }
   const hidden = new Set(movedFrom.values());
+  for (const m of S.modulesBefore || []) { // a module in another folder: its groups, articles and its own file aren't deleted, they moved
+    for (const start of [`${m.path}/`, `${S.articles?.path}/${m.id}/`]) {
+      for (const [path, st] of changed) {
+        const rest = path.slice(start.length);
+        if (isRemoved(st) && path.startsWith(start) && (rest === "_scheme.ttl" || [...changed].some(([p, s]) => !isRemoved(s) && p.endsWith(`/${rest}`)))) hidden.add(path);
+      }
+    }
+  }
+  const gone = S.modulesBefore || [], together = !!S.addressBefore || gone.length > 0; // changes that no file can be taken out of
   // Before submitting or proposing: what changed in each, with Change beside it (GOV.UK's check
   // your answers).
   const local = B.kind === "local";
@@ -52,9 +61,9 @@ export async function showChanges(again = null) {
   const items = [...changed.entries()].filter(([path]) => !hidden.has(path)).map(([path, st]) => {
     const t = byPath.get(path);
     const label = t ? labelOf(t) : fileId(path);
-    const from = movedFrom.has(path) ? V.moduleOfPath(movedFrom.get(path)) : null;
+    const was = movedFrom.get(path), from = was ? V.moduleOfPath(was) || gone.find((m) => was.startsWith(`${m.path}/`)) : null;
     const kind = from ? `moved from ${from.title}` : st === "added" || st === "untracked" ? "new" : isRemoved(st) ? "deleted" : "changed";
-    const undoBtn = canWrite && !S.addressBefore ? h("button", { class: "ed-btn link", type: "button", title: local ? "Put back the last version in Git" : "Put back the official version",
+    const undoBtn = canWrite && !together ? h("button", { class: "ed-btn link", type: "button", title: local ? "Put back the last version in Git" : "Put back the official version",
       onclick: async () => { undoBtn.disabled = true; await undo(path); } }, "Undo") : null;
     const other = !t && (isAnswersPath(path) ? { href: "#review" } : isGuidePath(path) ? { href: `#module=${encodeURIComponent(moduleOfGuide(path))}` } : isSourcePath(path) ? { href: sourceByKey(S, keyOf(path)) && hashOfSource(keyOf(path)) } : describePath(path));
     return h("li", {}, t ? h("a", { href: hrefOf(t), onclick: () => dlg.close() }, label) : other && other.href ? h("a", { href: other.href, onclick: () => dlg.close() }, label) : h("span", {}, label),
@@ -66,9 +75,11 @@ export async function showChanges(again = null) {
   const close = h("button", { class: "ed-btn", type: "button", onclick: () => dlg.close() }, "Close");
   const modules = () => [...new Set([...changed.keys()].map((p) => V.moduleOfPath(p)?.title).filter(Boolean))];
   const parts = [h("h2", {}, checking ? "Check your changes" : "Your changes"),
-    checking ? h("p", { class: "small muted" }, S.addressBefore ? "What you changed in the files." : local ? "What you changed in the files. Change opens it; Undo puts back the last version in Git." : "What you changed, before you submit it. Change opens it; Undo puts back the published version.") : null,
+    checking ? h("p", { class: "small muted" }, together ? "What you changed in the files." : local ? "What you changed in the files. Change opens it; Undo puts back the last version in Git." : "What you changed, before you submit it. Change opens it; Undo puts back the published version.") : null,
     S.addressBefore ? h("p", {}, "The web address of the vocabulary changed from ", h("code", {}, S.addressBefore), " to ", h("code", {}, S.baseIri),
       ", in all these files and in others. They belong together, so no file is undone by itself. To go back, change the address back in ", h("a", { href: "#settings=address", onclick: () => dlg.close() }, "Settings"), ".") : null,
+    gone.length ? h("p", {}, `${gone.map((m) => m.title).join(" and ")} ${gone.length === 1 ? "was" : "were"} renamed, joined to another module or removed. That changes all these files and others, and they belong together, so no file is undone by itself. `,
+      "A new name can be changed back in ", h("a", { href: "#reorganise", onclick: () => dlg.close() }, "Reorganise"), "; the last version in Git has everything as it was.") : null,
     canWrite ? actionsList() : null,
     items.length ? h("ul", { class: "ed-changes" }, items) : h("p", { class: "muted" }, local ? "Nothing changed since the last version in Git." : "No changes yet.")];
   if (local) {
