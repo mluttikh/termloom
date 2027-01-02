@@ -111,7 +111,7 @@ outside: the export formats.
 
 *2 January 2027.* Until an identifier was in a release, or a data source uses it, it can change or go without leaving anything behind. From then
 on it stays, as a deprecated entry that points to what replaced it. The web address that all identifiers start with can change until the first
-release, and not after it.
+release, and not after it. A module can get another identifier, join another module or go until a release has its address.
 
 - **Why:** a prototype changes its names all the time, and each change left a deprecated entry that nobody needed. Approval isn't the
   border: a term is approved by the people who make the vocabulary, and a release is for the others.

@@ -129,7 +129,7 @@ async function main() {
   await connect();
   route();
   takeUpMove();
-  loadRest(["module", "term", "changes", "bulk", "part", "quickadd", "ontology", "group", "table", "review", "suggestion", "source", "board", "settings", "mapping", "rules", "pattern", "sheet", "workbook",
+  loadRest(["module", "term", "changes", "bulk", "part", "quickadd", "ontology", "group", "table", "review", "suggestion", "source", "board", "settings", "mapping", "rules", "reorganise", "pattern", "sheet", "workbook",
     ...(articlesOn() ? /** @type {["article"]} */ (["article"]) : [])]);
 }
 
@@ -345,7 +345,7 @@ function drawPage() {
     return show("article", (x) => x.openArticle(params.article));
   }
   // the rest needs a module
-  if (!S.modules.length && !["signin", "settings", "rules"].some((k) => params[k] !== undefined || hash === k)) return show("start", (x) => x.renderStart(params.start));
+  if (!S.modules.length && !["signin", "settings", "rules", "reorganise"].some((k) => params[k] !== undefined || hash === k)) return show("start", (x) => x.renderStart(params.start));
   if (onto || params.term || params.group || params.newgroup || params.new !== undefined || params.noterm || params.table || params.board || params.mapping || params.module) setSide(onto ? "ontology" : "terms");
   if (params.module) setModule(params.module);
   if (params.onto) { setModule(params.onto); return show("ontology", (x) => x.renderOntoWelcome(params.onto)); }
@@ -422,6 +422,7 @@ function drawPage() {
     return show("source", (x) => x.openSource(null, params.newsource));
   }
   if (params.signin !== undefined || hash === "signin") return renderSignIn();
+  if (params.reorganise !== undefined) return show("reorganise", (x) => x.renderReorganise());
   if (params.rules !== undefined) return show("rules", (x) => x.renderTermRules());
   if (params.settings !== undefined) return show("settings", (x) => x.renderSettings(params.settings));
   if (moduleOf(params.module).id) return show("module", (x) => x.renderModule(params.module));

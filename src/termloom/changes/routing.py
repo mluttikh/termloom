@@ -358,7 +358,12 @@ def update_codeowners(config: Config) -> bool | None:
     want = codeowners(config, current)
     if current == want:
         return False
-    if OTHERS.sub("", current).strip() and SIGN not in current:
+    if by_hand(current):
         return None
     path.write_text(want, encoding="utf-8")
     return True
+
+
+def by_hand(text: str) -> bool:
+    """Whether somebody wrote this CODEOWNERS by hand: then it is theirs to change."""
+    return bool(OTHERS.sub("", text).strip()) and SIGN not in text

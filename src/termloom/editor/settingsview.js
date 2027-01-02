@@ -64,6 +64,9 @@ export function renderSettings(query = "") {
     h("div", { class: "ed-setting-text" }, h("h3", {}, "Web address of the identifiers"), h("p", { class: "muted small" },
       h("code", {}, S.baseIri), Array.isArray(S.released) && !S.released.length ? " It can still change, until the first release." : " It is permanent: others may use the identifiers.")),
     Array.isArray(S.released) && !S.released.length ? h("button", { type: "button", class: "ed-btn", onclick: askAddress }, "Change…") : null) } : null;
+  const reorganise = { words: "reorganise refactor modules rename join remove move terms", el: h("div", { class: "ed-setting" },
+    h("div", { class: "ed-setting-text" }, h("h3", {}, "Reorganise"), h("p", { class: "muted small" }, "Move terms to another module, and rename, join or remove modules.")),
+    h("a", { class: "ed-btn", href: "#reorganise" }, "Open")) };
   const values = S.projectValues || null;
   const project = (S.settingsHelp || []).map(([key, fallback, about]) => {
     const set = values && values[key] !== undefined;
@@ -87,7 +90,7 @@ export function renderSettings(query = "") {
     };
     const groups = [...new Set(project.map((x) => x.group))];
     const parts = [section("Commonly used", "", common), section("Your editor", "Kept in this browser, for you alone.", yours),
-      address ? section("The whole vocabulary", "For everyone who works on it.", [address]) : null,
+      section("The whole vocabulary", "For everyone who works on it.", [address, reorganise].filter(Boolean)),
       ...groups.map((g, i) => section(i === 0 ? `This project: ${g}` : g, i === 0 ? projectNote : "", project.filter((x) => x.group === g)))];
     body.replaceChildren(...(parts.some(Boolean) ? parts.filter(Boolean) : [h("p", { class: "muted" }, `No setting matches \u201c${search.value}\u201d.`)]));
   };

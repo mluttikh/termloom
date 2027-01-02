@@ -64,7 +64,7 @@ def editor_settings(config: Config, mode: str, questions: dict | None = None) ->
     (termloom edit) or "github" (on the website, where this file is public). `questions`: the results of
     each module's questions (pipeline.run_questions), which the editor on the website can't run itself, for the guide."""
     from ..files.config import AIM_HELP, public_url
-    from ..files.project import address_before
+    from ..files.project import address_before, modules_before
     from ..files.questions import modules_with_questions
     from ..files.released import released
     from .pipeline import for_checks
@@ -86,6 +86,7 @@ def editor_settings(config: Config, mode: str, questions: dict | None = None) ->
         "askSource": config.editor_ask_source,
         "released": released(config),  # the identifiers that are permanent (released.js)
         "addressBefore": address_before(config) if mode == "local" else "",
+        "modulesBefore": modules_before(config) if mode == "local" else [],
         "usedElsewhere": used_elsewhere(config, mode),
         # Outside services: off unless the project switched them on (lookups in ontology.yaml).
         "lookups": {"wikidata": config.lookups.wikidata, "vocabularies": config.lookups.vocabularies,

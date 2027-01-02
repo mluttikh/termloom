@@ -6,8 +6,8 @@ from . import Stop, config_of, group, tell
 
 
 def options_refactor(sub) -> None:
-    group(sub, "refactor", "change how the vocabulary is put together: its web address, and what is in which module",
-          [options_address, options_move])
+    group(sub, "refactor", "change how the vocabulary is put together: its web address, its modules, and what is in which module",
+          [options_address, options_move, options_module, options_join, options_remove])
 
 
 def options_address(sub) -> None:
@@ -53,6 +53,82 @@ def cmd_move(args) -> int:
         return 0
     write(cfg, found)
     print("Run 'termloom check', then commit on a branch and open a pull request. Every identifier is the same as before.")
+    return 0
+
+
+def options_module(sub) -> None:
+    s = sub.add_parser("module", help="give a module another identifier or another name",
+                       description="Another identifier changes the module's folder and web address, and everything that is named after it: its questions, articles and "
+                                   "answers to the guide, and the views, review campaigns and patterns that choose it. Only before the first release "
+                                   "that has the module. Its name (--title) can always change. No term gets another identifier.")
+    s.add_argument("module", help="the module's identifier, as in ontology.yaml")
+    s.add_argument("to", nargs="?", default="", help="the new identifier")
+    s.add_argument("--title", default="", help="the new name, as people see it")
+    s.add_argument("--dry-run", action="store_true", help="only show what would change")
+    s.set_defaults(func=cmd_module)
+
+
+def cmd_module(args) -> int:
+    from ...changes.modules import rename_module
+
+    return _module_change(args, lambda cfg: rename_module(cfg, args.module, args.to, args.title),
+                          lambda cfg, found: f"{cfg.module(args.module).title} ({args.module}) becomes {args.title or cfg.module(args.module).title} ({found.module}).")
+
+
+def options_join(sub) -> None:
+    s = sub.add_parser("join", help="put everything of one module in another, and remove the empty one",
+                       description="Terms, classes, groups, questions, articles and guidance go to the other module. Every term keeps its identifier. The other module keeps "
+                                   "its name, description and steward. Only before the first release that has the module that goes.")
+    s.add_argument("module", help="the module that goes")
+    s.add_argument("into", help="the module that stays")
+    s.add_argument("--dry-run", action="store_true", help="only show what would change")
+    s.set_defaults(func=cmd_join)
+
+
+def cmd_join(args) -> int:
+    from ...changes.modules import join_modules
+
+    return _module_change(args, lambda cfg: join_modules(cfg, args.module, args.into),
+                          lambda cfg, found: f"Everything of {cfg.module(args.module).title} goes to {cfg.module(args.into).title}.")
+
+
+def options_remove(sub) -> None:
+    s = sub.add_parser("remove", help="remove an empty module",
+                       description="Removes a module without terms, classes, articles or questions from ontology.yaml, with its folder. To remove one that has any, join it to another.")
+    s.add_argument("module", help="the module's identifier, as in ontology.yaml")
+    s.add_argument("--dry-run", action="store_true", help="only show what would change")
+    s.set_defaults(func=cmd_remove)
+
+
+def cmd_remove(args) -> int:
+    from ...changes.modules import remove_module
+
+    return _module_change(args, lambda cfg: remove_module(cfg, args.module), lambda cfg, found: f"The module {cfg.module(args.module).title} goes.")
+
+
+def _module_change(args, plan, words) -> int:
+    """Say what a change to a module does, and do it unless --dry-run."""
+    from ...changes.modules import ModuleError, write
+
+    cfg = config_of(args)
+    try:
+        found = plan(cfg)
+    except ModuleError as e:
+        raise Stop(str(e)) from e
+    tell(args, module=found.module, files=sorted(found.changes), notes=found.notes, elsewhere=found.elsewhere)
+    print(words(cfg, found))
+    for path in sorted(found.changes):
+        print(f"  {path}" + ("  (goes)" if found.changes[path] is None else ""))
+    for title, lines in (("To look at:", found.notes), ("To do in other places:", found.elsewhere)):
+        if lines:
+            print(title)
+            for line in lines:
+                print(f"  - {line}")
+    if args.dry_run:
+        print(f"Would change {len(found.changes)} files (nothing written: --dry-run).")
+        return 0
+    write(cfg, found)
+    print(f"Changed {len(found.changes)} files. Run 'termloom check', then commit on a branch and open a pull request.")
     return 0
 
 

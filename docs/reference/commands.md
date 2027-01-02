@@ -976,7 +976,7 @@ termloom github waiting --escalate --dry-run
 
 ## refactor
 
-Change how the vocabulary is put together: its web address, and what is in which module.
+Change how the vocabulary is put together: its web address, its modules, and what is in which module.
 
 ### refactor address
 
@@ -1021,6 +1021,67 @@ termloom refactor move shipping-unit --to warehousing --narrower
 | `--to` `MODULE` | The module's identifier, as in ontology.yaml. |
 | `--narrower` | Also the narrower terms, as far as they are in the same module. |
 | `--without-classes` | Leave the classes of the terms where they are. |
+| `--dry-run` | Only show what would change. |
+
+### refactor module
+
+Give a module another identifier or another name.
+
+Another identifier changes the module's folder and web address, and everything that is named after it: its questions, articles and answers to the guide, and the views, review campaigns and patterns that choose it. Only before the first release that has the module. Its name (--title) can always change. No term gets another identifier.
+
+```
+termloom refactor module [--title TITLE] [--dry-run] module [to]
+```
+
+```bash
+termloom refactor module warehousing storage --title Storage --dry-run
+termloom refactor module shipping --title Transport
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `module` | The module's identifier, as in ontology.yaml. |
+| `to` | The new identifier. |
+| `--title` `TITLE` | The new name, as people see it. Default: ``. |
+| `--dry-run` | Only show what would change. |
+
+### refactor join
+
+Put everything of one module in another, and remove the empty one.
+
+Terms, classes, groups, questions, articles and guidance go to the other module. Every term keeps its identifier. The other module keeps its name, description and steward. Only before the first release that has the module that goes.
+
+```
+termloom refactor join [--dry-run] module into
+```
+
+```bash
+termloom refactor join warehousing shipping --dry-run
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `module` | The module that goes. |
+| `into` | The module that stays. |
+| `--dry-run` | Only show what would change. |
+
+### refactor remove
+
+Remove an empty module.
+
+Removes a module without terms, classes, articles or questions from ontology.yaml, with its folder. To remove one that has any, join it to another.
+
+```
+termloom refactor remove [--dry-run] module
+```
+
+```bash
+termloom refactor remove returns --dry-run
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `module` | The module's identifier, as in ontology.yaml. |
 | `--dry-run` | Only show what would change. |
 
 ## ai

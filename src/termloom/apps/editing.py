@@ -223,6 +223,32 @@ class LocalEditor:
                 raise EditError(500, f"Nothing was changed: {e.strerror or e}.") from e
         return {"files": list(found.changes), "elsewhere": found.elsewhere}
 
+    def modules(self, data: dict) -> dict:
+        """Rename, join or remove a module (changes/modules.py): what it changes, and with `write` also done. Then the page has to be
+        loaded again."""
+        from ..changes.modules import ModuleError, join_modules, remove_module, rename_module, write
+        from ..files.config import load_config
+
+        action, module, to = str(data["action"]), str(data["module"]), str(data.get("to") or "")
+        with self._saving:
+            try:
+                if action == "rename":
+                    found = rename_module(self.cfg, module, to, str(data.get("title") or ""))
+                elif action == "join":
+                    found = join_modules(self.cfg, module, to)
+                elif action == "remove":
+                    found = remove_module(self.cfg, module)
+                else:
+                    raise EditError(400, f"There is no action '{action}' for a module.")
+                if data.get("write") is True:
+                    write(self.cfg, found)
+                    self.cfg = load_config(self.cfg.root)
+            except ModuleError as e:
+                raise EditError(400, str(e)) from e
+            except OSError as e:
+                raise EditError(500, f"Nothing was changed: {e.strerror or e}.") from e
+        return {"module": found.module, "files": sorted(found.changes), "notes": found.notes, "elsewhere": found.elsewhere}
+
     def commit(self, changes: list[dict], ai: list | None = None, discarded: list | None = None) -> dict:
         """Write and delete several files: all are checked first, so either all change or none does.
         `text` None deletes the file; `sha` is what the file must be now (None: it must not exist).
@@ -602,9 +628,10 @@ class LocalEditor:
         return for_checks(run_questions(load_project(self.cfg)))
 
     def changes(self) -> list[dict]:
+        from ..files.project import modules_before
         from ..files.views import VIEWS_DIR, is_view_path
 
-        folders = [m.path for m in self.cfg.modules] + list(self.cfg.shapes) + ([VIEWS_DIR] if (self.cfg.root / VIEWS_DIR).is_dir() else []) \
+        folders = [m.path for m in self.cfg.modules] + [m["path"] for m in modules_before(self.cfg)] + list(self.cfg.shapes) + ([VIEWS_DIR] if (self.cfg.root / VIEWS_DIR).is_dir() else []) \
             + (["sources"] if (self.cfg.root / "sources").is_dir() else []) + (["guide"] if (self.cfg.root / "guide").is_dir() else []) \
             + (["data"] if self.cfg.data and (self.cfg.root / "data").is_dir() else []) \
             + ([self.cfg.articles_path] if self.cfg.articles_path and (self.cfg.root / self.cfg.articles_path).is_dir() else [])
@@ -823,10 +850,10 @@ def make_handler(editor: LocalEditor, port: int):
                     return self.send_json({"message": str(e)}, e.status)
                 except (ValueError, AttributeError) as e:
                     return self.send_json({"message": f"Bad request: {e}"}, 400)
-            if urlparse(self.path).path == "/edit/api/address":
+            if (path := urlparse(self.path).path) in ("/edit/api/address", "/edit/api/modules"):
                 try:
                     data = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
-                    return self.send_json(editor.address(data))
+                    return self.send_json(editor.address(data) if path.endswith("/address") else editor.modules(data))
                 except EditError as e:
                     return self.send_json({"message": str(e)}, e.status)
                 except (ValueError, KeyError, TypeError, AttributeError) as e:

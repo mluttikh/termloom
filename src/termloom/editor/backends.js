@@ -125,6 +125,11 @@ export class LocalBackend {
     return this.call("POST", "address", { address, prefix, write });
   }
 
+  /** Rename, join or remove a module: { module, files, notes, elsewhere }, and with `write` also done (editing.py modules). */
+  async modules(data) {
+    return this.call("POST", "modules", data);
+  }
+
   /** A new module, as termloom add module makes it (editing.py add_module). */
   async addModule(m) {
     return this.call("POST", "module", m);

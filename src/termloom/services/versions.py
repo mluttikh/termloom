@@ -24,7 +24,7 @@ from urllib.parse import quote
 from ..adapters.github_api import GitHubAPI, GitHubError
 from ..changes.routing import CODEOWNERS
 from ..files.config import CONFIG_FILE, Config
-from ..files.project import address_before
+from ..files.project import address_before, modules_before
 from ..model.provenance import PROV_DIR
 from .proposals import main_branches
 
@@ -185,8 +185,8 @@ def look(config: Config, files: list[str], api: GitHubAPI | None) -> Look:
     # What the editor writes besides: a new module is in the settings, and the record of an AI draft in a folder of its own.
     inside = root.relative_to(top)
     mine = {(inside / f).as_posix() for f in files}
-    # Another web address is in every file, and half of it would be worse than none.
-    along = ["."] if address_before(config) else [p for p in (PROV_DIR, CONFIG_FILE, CODEOWNERS) if (root / p).exists() or _ok(root, "ls-files", "--", p)]
+    # Another web address, or a module that was renamed or joined, is in many files, and half of it would be worse than none.
+    along = ["."] if address_before(config) or modules_before(config) else [p for p in (PROV_DIR, CONFIG_FILE, CODEOWNERS) if (root / p).exists() or _ok(root, "ls-files", "--", p)]
     also = [f for f in _status(root, "--untracked-files=all", "--", *along) if f not in mine] if along else []
     others = [f for f in _status(root) if f not in mine and f not in also and not any(a.startswith(f) for a in (*mine, *also))]
     now.also = [Path(os.path.relpath(top / f, root)).as_posix() for f in also]

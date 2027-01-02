@@ -128,6 +128,12 @@ export interface EditorSettings extends ProjectSettings {
   released: string[] | null;
   /** When the web address of the identifiers isn't a version in Git yet: the one in the last version. Else empty, and always on the website. */
   addressBefore: string;
+  /** The modules of the last version in Git that were renamed, joined or removed since, in files that aren't a version yet. Always empty on the website. */
+  modulesBefore: {
+    id: string;
+    title: string;
+    path: string;
+  }[];
   /** The identifiers that files name which the editor doesn't change along, such as example data and questions, with those files (on the website without them). */
   usedElsewhere: Record<string, string[]>;
   /** The outside services that the project allows. */
