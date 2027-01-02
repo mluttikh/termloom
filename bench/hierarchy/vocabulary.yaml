@@ -1,0 +1,106 @@
+# The words of Hollin Rental, a made-up company that rents out machines. bench/hierarchy.py makes a project of it in three ways.
+#   under    the broader term. `words` leaves it out
+#   rule     a usage rule
+# A definition names its broader term about as often as in real vocabularies: see README.md.
+modules:
+  machines: {title: Machines, description: "What Hollin Rental rents out, and what can be wrong with it."}
+  rentals: {title: Rentals, description: "Customers, rentals and what Hollin Rental charges."}
+
+terms:
+  # -- machines
+  - {id: equipment, module: machines, name: Equipment, definition: Anything with a serial number that a customer can rent from us.}
+  - {id: powered-machine, module: machines, name: Powered machine, under: equipment, definition: Equipment with an engine or motor that somebody has to operate all the time it works.,
+     rule: "Plan an inspection of every powered machine four times a year, because the insurer asks for it. Other equipment is inspected once a year."}
+  - {id: access-platform, module: machines, name: Access platform, under: powered-machine, definition: A powered machine that lifts people to work at height.,
+     rule: "Add 12 euros a day for height insurance to the price of every access platform, because our own policy doesn't cover work at height."}
+  - {id: scissor-lift, module: machines, name: Scissor lift, under: access-platform, definition: An access platform that goes straight up on crossed legs.}
+  - {id: boom-lift, module: machines, name: Boom lift, under: access-platform, definition: An access platform on an arm that reaches over obstacles.}
+  - {id: mast-lift, module: machines, name: Mast lift, under: access-platform, definition: An access platform on one upright mast for narrow spaces.}
+  - {id: compactor, module: machines, name: Compactor, under: powered-machine, definition: A powered machine that presses soil or asphalt together.}
+  - {id: plate-compactor, module: machines, name: Vibrating plate, under: compactor, definition: A compactor with a flat plate that shakes.}
+  - {id: roller, module: machines, name: Roller, under: compactor, definition: A compactor with one or two heavy drums.}
+  - {id: rammer, module: machines, name: Rammer, under: compactor, definition: A compactor with a small foot that jumps.}
+  - {id: earthmover, module: machines, name: Earthmover, under: powered-machine, definition: A powered machine for work in the soil.}
+  - {id: mini-excavator, module: machines, name: Mini excavator, under: earthmover, definition: "A digger of less than 6 tonnes, on tracks."}
+  - {id: wheel-loader, module: machines, name: Wheel loader, under: earthmover, definition: A vehicle with a wide bucket in front.}
+  - {id: trencher, module: machines, name: Trencher, under: earthmover, definition: Cuts a narrow ditch for cables and pipes.}
+  - {id: site-dumper, module: machines, name: Site dumper, under: earthmover, definition: A small truck with an open skip that tips forward.}
+  - {id: site-supply, module: machines, name: Site supply, under: equipment, definition: "Equipment that gives a building site what it needs to work, such as power, light or dry ground."}
+  - {id: generator, module: machines, name: Generator, under: site-supply, definition: Makes electricity where there is no connection to the grid.}
+  - {id: light-tower, module: machines, name: Light tower, under: site-supply, definition: Lamps on a mast for work in the dark.}
+  - {id: heater, module: machines, name: Building heater, under: site-supply, definition: Blows warm air into a building that isn't finished.}
+  - {id: pump, module: machines, name: Water pump, under: site-supply, definition: Takes water out of a pit or a cellar.}
+  - {id: loose-equipment, module: machines, name: Loose equipment, under: equipment, definition: Equipment that people carry and put together by hand.}
+  - {id: scaffold-tower, module: machines, name: Scaffold tower, under: loose-equipment, definition: Loose equipment of aluminium frames and a platform to work at height.}
+  - {id: site-fence, module: machines, name: Site fence, under: loose-equipment, definition: Loose equipment that closes off a building site.}
+  - {id: road-plate, module: machines, name: Road plate, under: loose-equipment, definition: Loose equipment that carries traffic over a ditch.}
+  - {id: damage, module: machines, name: Damage, definition: Something wrong with equipment that wasn't wrong when it went out.}
+  - {id: wear, module: machines, name: Wear, under: damage, definition: Damage from normal use., rule: "Never charge a customer for wear, because it is part of the rental price."}
+  - {id: leaking-hose, module: machines, name: Leaking hose, under: wear, definition: Wear that lets oil out of a hydraulic hose.}
+  - {id: worn-tread, module: machines, name: Worn tread, under: wear, definition: Wear of a tyre or track until it has too little grip.}
+  - {id: weak-battery, module: machines, name: Weak battery, under: wear, definition: Wear of a battery that no longer keeps its charge.}
+  - {id: customer-damage, module: machines, name: Customer damage, under: damage, definition: Damage that the customer pays for.}
+  - {id: wrong-fuel, module: machines, name: Wrong fuel, under: customer-damage, definition: Petrol in a tank for diesel or the other way round.}
+  - {id: dented-panel, module: machines, name: Dented panel, under: customer-damage, definition: A cover or door is bent.}
+  - {id: flat-tyre, module: machines, name: Flat tyre, under: customer-damage, definition: A tyre has lost its air through a hole.}
+  - {id: broken-lamp, module: machines, name: Broken lamp, under: wear, definition: A lamp no longer gives light.}
+  - {id: idle-machine, module: machines, name: Idle machine, definition: Equipment that nobody has rented for 45 days or more.}
+  - {id: utilisation, module: machines, name: Utilisation, definition: "The days on which equipment was rented, as a percentage of the days on which it could be rented. Days in repair don't count as days on which it could be rented."}
+  # -- rentals
+  - {id: customer, module: rentals, name: Customer, definition: A person or organisation that rents from us.}
+  - {id: trade-customer, module: rentals, name: Trade customer, under: customer, definition: A customer that needs equipment for its business.}
+  - {id: builder, module: rentals, name: Builder, under: trade-customer, definition: A trade customer that puts up or repairs buildings.}
+  - {id: gardener, module: rentals, name: Gardener, under: trade-customer, definition: A trade customer that lays out and keeps gardens.}
+  - {id: event-organiser, module: rentals, name: Event organiser, under: trade-customer, definition: A trade customer that runs fairs and concerts.}
+  - {id: public-customer, module: rentals, name: Public customer, under: customer, definition: A customer that is paid from taxes., rule: "Ask no deposit from a public customer, because the government guarantees the payment."}
+  - {id: municipality, module: rentals, name: Municipality, under: public-customer, definition: The government of a town.}
+  - {id: water-board, module: rentals, name: Water board, under: public-customer, definition: Looks after dykes and the level of the water.}
+  - {id: school, module: rentals, name: School, under: public-customer, definition: A place where children or students are taught.}
+  - {id: housing-association, module: rentals, name: Housing association, under: trade-customer, definition: Lets homes to people with a low income.}
+  - {id: private-customer, module: rentals, name: Private customer, under: customer, definition: A customer who rents for their own home or garden.}
+  - {id: charge, module: rentals, name: Charge, definition: An amount on an invoice.}
+  - {id: rental-charge, module: rentals, name: Rental charge, under: charge, definition: A charge for the time that a customer has the equipment.}
+  - {id: day-charge, module: rentals, name: Day charge, under: rental-charge, definition: A rental charge for one day.}
+  - {id: week-charge, module: rentals, name: Week charge, under: rental-charge, definition: A rental charge for seven days in a row.}
+  - {id: weekend-charge, module: rentals, name: Weekend charge, under: rental-charge, definition: "A rental charge from Friday 15:00 to Monday 9:00. It is one and a half times the day charge."}
+  - {id: service-charge, module: rentals, name: Service charge, under: charge, definition: A charge for help that the customer asked for.}
+  - {id: haulage, module: rentals, name: Haulage, under: service-charge, definition: Bringing equipment to the site and collecting it.}
+  - {id: cleaning, module: rentals, name: Cleaning, under: penalty, definition: Washing equipment that comes back dirty.}
+  - {id: operator-hire, module: rentals, name: Operator hire, under: service-charge, definition: Somebody of ours runs the machine at the site.}
+  - {id: instruction, module: rentals, name: Instruction, under: service-charge, definition: Half an hour of explanation before the first use.}
+  - {id: penalty, module: rentals, name: Penalty, under: charge, definition: A charge because a customer didn't keep to the agreement., rule: "Leave penalties out of revenue, because we don't earn our money with them."}
+  - {id: late-return, module: rentals, name: Late return, under: penalty, definition: Equipment comes back after 10:00 on the day after the last rental day.}
+  - {id: lost-key, module: rentals, name: Lost key, under: penalty, definition: A key doesn't come back with its machine.}
+  - {id: rental, module: rentals, name: Rental, definition: "One agreement with one customer, for one or more pieces of equipment."}
+  - {id: long-rental, module: rentals, name: Long rental, under: rental, definition: A rental of more than 28 rental days.}
+  - {id: rental-day, module: rentals, name: Rental day, definition: "A day on which the customer has the equipment, for however short a time.", rule: "Count the first and the last day both as a whole rental day, because the equipment can't go to anybody else on those days."}
+  - {id: deposit, module: rentals, name: Deposit, definition: "What a customer pays beforehand and gets back: a quarter of the rental price, but never more than 400 euros."}
+
+# Only in the way `classes`. `is` is the term that the class is the same as; `of` its broader class.
+classes:
+  - {id: Equipment, module: machines, is: equipment, key: serialNumber}
+  - {id: PoweredMachine, module: machines, is: powered-machine, of: Equipment}
+  - {id: AccessPlatform, module: machines, is: access-platform, of: PoweredMachine, rules: [[hasAnchorPoint, exactly, 4, AnchorPoint]]}
+  - {id: ScissorLift, module: machines, is: scissor-lift, of: AccessPlatform}
+  - {id: BoomLift, module: machines, is: boom-lift, of: AccessPlatform}
+  - {id: AnchorPoint, module: machines, name: Anchor point, definition: A ring on a machine that a worker ties a safety line to.}
+  - {id: Customer, module: rentals, is: customer, key: customerNumber}
+  - {id: TradeCustomer, module: rentals, is: trade-customer, of: Customer}
+  - {id: PublicCustomer, module: rentals, is: public-customer, of: Customer}
+  - {id: PrivateCustomer, module: rentals, is: private-customer, of: Customer, not: TradeCustomer}
+  - {id: Rental, module: rentals, is: rental, rules: [[hasCustomer, exactly, 1, Customer], [hasLine, at most, 6, RentalLine]]}
+  - {id: RentalLine, module: rentals, name: Rental line, definition: One row of a rental., rules: [[covers, exactly, 1, Equipment]]}
+  - {id: HandoverReport, module: rentals, name: Handover report, definition: What is written down when equipment changes hands., rules: [[signedBy, exactly, 2, Person], [reportOf, exactly, 1, RentalLine]]}
+  - {id: Person, module: rentals, name: Person, definition: A human being.}
+  - {id: FullServiceRental, module: rentals, name: Full-service rental, definition: A rental for a customer who wants no work with it., same: [Rental, [includesCharge, haulage], [includesCharge, operator-hire]]}
+
+properties:
+  - {id: serialNumber, module: machines, name: serial number, from: Equipment, definition: The number that the maker put on the equipment.}
+  - {id: hasAnchorPoint, module: machines, name: has anchor point, from: PoweredMachine, to: AnchorPoint, definition: An anchor point that is on the machine.}
+  - {id: customerNumber, module: rentals, name: customer number, from: Customer, definition: The number that we gave the customer.}
+  - {id: hasCustomer, module: rentals, name: has customer, from: Rental, to: Customer, definition: The customer who made the agreement.}
+  - {id: hasLine, module: rentals, name: has line, from: Rental, to: RentalLine, definition: A row that belongs to the rental.}
+  - {id: covers, module: rentals, name: covers, from: RentalLine, to: Equipment, definition: The equipment that the row is about.}
+  - {id: signedBy, module: rentals, name: signed by, from: HandoverReport, to: Person, definition: Somebody who put their name under the report.}
+  - {id: reportOf, module: rentals, name: report of, from: HandoverReport, to: RentalLine, definition: The rental line that the report is about.}
+  - {id: includesCharge, module: rentals, name: includes charge, from: Rental, concept: true, definition: A kind of charge on the invoice of the rental.}
