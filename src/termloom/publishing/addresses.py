@@ -6,12 +6,16 @@ from __future__ import annotations
 import html
 from pathlib import Path
 from typing import TYPE_CHECKING
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
+from ..files.changelog import releases
+from ..model.facts import version_iri
+from .release import tag_name
 from .site_files import source_keys, source_page
 from .site_html import sends_on
 
 if TYPE_CHECKING:
+    from ..files.config import Config
     from .site import SiteBuilder
 
 DATA = {"text/turtle": ".ttl", "application/ld+json": ".jsonld", "application/json": ".json"}
@@ -41,6 +45,7 @@ def write_addresses(site: SiteBuilder, items: dict, before: list[str]) -> list[s
           cfg.ontology_iri: ("index.html", cfg.title),
           **{cfg.scheme_iri(m.id): (f"m/{m.id}.html", m.title) for m in cfg.modules},
           **{str(k): (v.url, v.label) for k, v in items.items()},
+          **versions(site),
           **{f"{cfg.base_iri}sources/{key}": (source_page(key), key) for key in source_keys(site.sources)}}
     pages: dict[str, dict[str, tuple[str, str]]] = {}  # file -> anchor ("": the page itself) -> (page, name)
     for iri, target in to.items():
@@ -54,16 +59,38 @@ def write_addresses(site: SiteBuilder, items: dict, before: list[str]) -> list[s
             continue
         up = "../" * file.count("/")
         url, name = anchors.pop("", ("index.html", cfg.title))
+        outside = "://" in url  # a release, on GitHub
+        to_page = url if outside else up + url
         entity = url[:2] in ("c/", "o/", "i/", "g/") or url.startswith("sources/")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(sends_on(
-            cfg.default_language, up + url, f'See <a href="{html.escape(up + url)}">{html.escape(name)}</a>.', title=name,
+            cfg.default_language, to_page, f'See <a href="{html.escape(to_page)}">{html.escape(name)}</a>.', title=name,
             places={a: up + u for a, (u, _) in sorted(anchors.items())},
-            data={kind: up + url.removesuffix(".html") + ext for kind, ext in DATA.items()} if entity else None), encoding="utf-8")
+            data={kind: up + url.removesuffix(".html") + ext for kind, ext in DATA.items()} if entity else release_files(cfg, url) if outside else None), encoding="utf-8")
         written.append(file)
     for file in set(before) - set(written):
         remove(site.out, file)
     return written
+
+
+def versions(site: SiteBuilder) -> dict[str, tuple[str, str]]:
+    """The address of every version of the ontology (owl:versionIRI): the release on GitHub, which has the files of that version.
+    Without GitHub the website has only the last one."""
+    cfg = site.cfg
+    if not cfg.version or not site.onto_slugs:  # a vocabulary of words publishes no such address
+        return {}
+    if not cfg.github.enabled:
+        return {str(version_iri(cfg, cfg.version)): ("index.html", f"{cfg.title} {cfg.version}")}
+    page = f"{cfg.github.web_url}/{cfg.github.repo}/releases/tag/"
+    return {str(version_iri(cfg, v)): (page + quote(tag_name(cfg, v)), f"{cfg.title} {v}")
+            for v in {cfg.version, *(v for v, _ in releases(cfg.root))}}
+
+
+def release_files(cfg: Config, page: str) -> dict[str, str]:
+    """Where a release has the vocabulary as data (release.py write_files)."""
+    at, _, tag = page.rpartition("/releases/tag/")
+    name = f"{at}/releases/download/{tag}/{cfg.prefix}-{unquote(tag).removeprefix(tag_name(cfg, ''))}"
+    return {kind: name + ext for kind, ext in DATA.items() if ext != ".json"}
 
 
 def remove(out: Path, file: str) -> None:

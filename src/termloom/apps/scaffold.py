@@ -6,6 +6,7 @@ import json
 import re
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 import yaml
@@ -123,6 +124,7 @@ def template_values(title: str, base_iri: str, prefix: str, repo: str = "", desc
         "__ORIGINS__": f"https://{owner.lower()}.github.io" if owner and name and gh.hostname == "github.com" else "",
         "__API_URL__": gh.api_url,
         "__HOST__": gh.hostname,
+        "__CREATED__": date.today().isoformat(),
     }
 
 

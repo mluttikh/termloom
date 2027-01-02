@@ -67,5 +67,6 @@
   <p>{{ total }} term{{ "s" if total != 1 }}{% if n_classes %} · {{ n_classes }} class{{ "es" if n_classes != 1 }}{% endif %}{% if n_properties %} · {{ n_properties }} propert{{ "ies" if n_properties != 1 else "y" }}{% endif %} · language{{ "s" if cfg.languages|length != 1 }}: {{ cfg.languages|join(", ") }}
     {%- if cfg.version %} · version {{ cfg.version }}{% if cfg.github.enabled %} (<a href="{{ cfg.github.web_url }}/{{ cfg.github.repo }}/releases">every release</a>){% endif %}{% endif %} · <a href="progress.html">How far it is</a></p>
   <p>Download{% if cfg.version %}, with any changes since version {{ cfg.version }}{% endif %}: {% for f in downloads %}<a href="downloads/{{ f.name }}" download>{{ f.label }}</a>{% if not loop.last %} · {% endif %}{% endfor %}{% if cfg.license %}. You may use them under {{ credit(cfg.license, "license") }}.{% endif %}</p>
+  {% set how = cite(cfg) %}{% if how %}<p>How to cite it: <span class="cite">{{ how }}</span> <button type="button" class="copy js-only" data-copy="{{ how }}" title="Copy this line">Copy</button></p>{% endif %}
 </section>
 {% endblock %}

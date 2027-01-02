@@ -44,7 +44,9 @@ def test_every_setting_load_config_reads_is_described():
              "readiness", "articles"}
     used |= {"readiness.ai." + k for k in re.findall(r'\braw\.get\("([a-z_]+)"', inspect.getsource(config._ai_readiness))}
     used |= {"articles." + k for k in re.findall(r'\braw\.get\("([a-z_]+)"', inspect.getsource(config._articles))}
-    used -= {"license", "sources"}
+    used -= {"license", "sources", "creators", "contributors", "publisher"}
+    used |= {f"{where}.{k}" for where in ("creators[]", "contributors[]", "publisher") for k in ("name", "url")}
+    used |= {"license.title", "sources[].title"}
     used |= {f"{where}.{k}" for where in ("license", "sources[]")
              for k in re.findall(r'\braw(?:\.get\(|\[)"([a-z_]+)"', inspect.getsource(config._credit))}
     documented = {k for k, _, _ in config.SETTINGS}

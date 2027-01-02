@@ -8,6 +8,21 @@ search:
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
+## Unreleased
+
+### Added
+
+- **Who made it, and how to cite it.** `ontology.yaml` can say who made the vocabulary (`creators`, `contributors`, `publisher`) and when (`created`). The home page
+  then has a line to copy for a list of references. The downloads have these facts too, with the prefix, the day of the last release and the version before. A vocabulary
+  without classes has them on its modules. See [Who made it, and how to cite it](guides/stewards/publishing.md#who-made-it-and-how-to-cite-it).
+
+### Fixed
+
+- **The address of a version opens.** The downloads name each version by an address, such as `…/def/ontology/1.0.0`, but the website had no page there. It now leads to
+  the release on GitHub.
+- **A download that comes back** with `termloom convert from` no longer puts the license, the sources and the version of the whole vocabulary in the files of the modules.
+- A date that doesn't exist in `ontology.yaml`, such as 2019-02-30, gave a Python error. termloom now says what is wrong.
+
 ## 0.26.0 (2027-01-02)
 
 **The form in the editor is calmer.** It shows what a term or class has; empty fields wait under *Add*, a finished rule is a sentence, and help shows where you need it.

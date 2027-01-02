@@ -14,6 +14,7 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | `base_iri` | (required) | Start of every term's identifier: a term's IRI is `base_iri` + its id. Must end with `/` or `#`. Choose it once; changing it later changes every identifier. Under `site.url`, the identifiers [open in a browser](../guides/stewards/publishing.md#identifiers-that-open). |
 | `prefix` | (required) | Short name for `base_iri` in Turtle files and messages, such as `acme` in `acme:pallet`. |
 | `version` | `""` | The version of the last release, such as `1.2.0`. `termloom release prepare` sets it; it is published as `owl:versionInfo`. See [Releases](../guides/engineers/releases.md). |
+| `created` | `""` | When the vocabulary was first made: a day, a month or a year, as in `2019-03-01`, `2019-03` or `2019`. A new project has the day it was made. |
 | `languages` | `[en]` | Languages of names and definitions. The first is the default; the others are translations. |
 | `prefixes` | `{}` | Extra prefixes for links to other vocabularies, such as `wd: http://www.wikidata.org/entity/`. |
 | `shapes` | `[shapes]` | Folders with SHACL rules that every term must satisfy. The editor's form follows those about how many of a field a term has: see Rules for terms. |
@@ -35,6 +36,31 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | --- | --- | --- |
 | `sources[].title` | (required) | What the vocabulary was made from, such as a standard or a data set that asks for credit. Shown at the foot of every page. A term's own source goes in the term, under *Sources*. |
 | `sources[].url` | `""` | Its address. In RDF it is a `dcterms:source`. |
+
+## Creators
+
+`creators` is a list; each entry has these keys.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `creators[].name` | (required) | Who made the vocabulary: a person or an organization, as it should be named in a citation. See [Who made it, and how to cite it](../guides/stewards/publishing.md#who-made-it-and-how-to-cite-it). |
+| `creators[].url` | `""` | Their address, such as an ORCID (`https://orcid.org/…`) or a website. In RDF it is a `dcterms:creator`. |
+
+## Contributors
+
+`contributors` is a list; each entry has these keys.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `contributors[].name` | (required) | Who helped. Published in the downloads as `dcterms:contributor`. |
+| `contributors[].url` | `""` | Their address. |
+
+## Publisher
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `publisher.name` | `""` | The organization that publishes the vocabulary. Published in the downloads as `dcterms:publisher`. |
+| `publisher.url` | `""` | Its address. |
 
 ## GitHub
 

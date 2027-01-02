@@ -27,7 +27,7 @@ site:
 
 `termloom build` then makes a small page at each identifier, such as `def/pallet/`, that sends readers on to
 `c/pallet.html`. For programs it names the data, with `<link rel="alternate">`. Classes, properties, individuals, groups
-and modules get one too.
+and modules get one too. The address of a version, such as `def/ontology/1.0.0/`, leads to that release on GitHub.
 
 With another `base_iri`, such as `https://data.example.com/def/`, only the server at that address can do this: let it send
 readers on to the website. Never change `base_iri` for this once others use the identifiers.
@@ -53,6 +53,40 @@ The `url` may be left out, as in `title: For use inside Acme only`. RDF then has
 Where one term comes from is a field of that term: [Sources](../editor/describe-a-term.md#sources).
 
 A data source can say the same of its data. varda takes it from `varda.yaml`, and the source's page shows it.
+
+## Who made it, and how to cite it
+
+Say who made the vocabulary, and since when it exists. A name on the web is an address too, such as an ORCID for a person:
+
+```yaml
+creators:
+  - name: Example Freight Institute
+    url: https://freight.example.com/
+  - name: Jane Doe
+created: 2019-03-01
+```
+
+The home page then has a line to copy, with the year and the number of the last [release](../engineers/releases.md):
+
+> Example Freight Institute and Jane Doe (2026). Acme Logistics (version 1.2.0). https://acme.github.io/logistics/
+
+`contributors` (who helped) and `publisher` (an organization) are written the same way. All of them are public, and stay in the files of
+a release, so ask people before you name them. termloom never takes a name from Git by itself.
+
+These facts are in the Turtle and JSON-LD downloads too, as the rules for
+[FAIR](https://doi.org/10.1371/journal.pcbi.1009041) vocabularies ask, so that other tools can find, name and trust it:
+
+| Fact | Property | From |
+|---|---|---|
+| Who made it, who helped, who publishes it | `dcterms:creator`, `dcterms:contributor`, `dcterms:publisher`; without an address `dc:creator` and so on | your settings |
+| First made | `dcterms:created` | your settings; a new project has the day it was made |
+| Last changed | `dcterms:modified` | the day of the last release, in `CHANGELOG.md` |
+| How to cite it | `dcterms:bibliographicCitation` | the line above |
+| This version, and the one before | `owl:versionInfo`, `owl:versionIRI`, `owl:priorVersion` | the releases |
+| The short name, and how identifiers start | `vann:preferredNamespacePrefix`, `vann:preferredNamespaceUri` | `prefix` and `base_iri` |
+
+They are on the header of the ontology. A module has them as well, without what is only true of the whole: the address of a version, and the
+two dates. When a vocabulary has no classes and one module, that module has the dates.
 
 ## Follow the changes
 

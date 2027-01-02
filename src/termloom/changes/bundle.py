@@ -20,6 +20,7 @@ from ..files.namespaces import CMNS_AV, declarations
 from ..files.project import IGNORED_DIRS
 from ..files.source_files import SOURCES_DIR
 from ..files.turtle import parse_turtle, serialize
+from ..model.facts import DERIVED, about_module, names
 from ..model.foundation_out import copy_of, named, take_out
 from ..model.ontology import is_class, is_individual, module_of, property_kind
 from ..model.source_graph import Outward, outward_prefixes
@@ -124,10 +125,10 @@ def _drop(g: Graph, subjects) -> None:
         g.remove((x, None, None))
 
 
-def _normalise(config: Config, sources: Outward, g: Graph, result: SplitResult, known) -> Graph:
+def _normalise(config: Config, sources: Outward, g: Graph, result: SplitResult, known, before: Graph) -> Graph:
     """Undo what ontology tools add: declarations of SKOS's own terms, owl:NamedIndividual types,
     and narrower links (stored as broader); ontology headers are not part of a term file. `known`: what has
-    a file in the project, which a tool can't have added."""
+    a file in the project, which a tool can't have added; `before`: what those files say."""
     g = Graph() + g
     for x, y in list(g.subject_objects(SKOS.narrower)):
         g.remove((x, SKOS.narrower, y))
@@ -147,6 +148,7 @@ def _normalise(config: Config, sources: Outward, g: Graph, result: SplitResult, 
     for s in sorted(set(g.subjects(RDF.type, OWL.Ontology)), key=str):
         result.ignored.append(f"the ontology header {s}")
         _drop(g, [s])
+    leave_about(config, g, before)
     _leave_sources(config, sources, g, result, known)
     others = sorted({s for s in g.subjects() if isinstance(s, URIRef) and s not in known
                      and not str(s).startswith(config.namespaces)}, key=str)
@@ -158,6 +160,19 @@ def _normalise(config: Config, sources: Outward, g: Graph, result: SplitResult, 
             result.ignored.append(f"the declaration of {s}")
     _drop(g, others)
     return g
+
+
+def leave_about(config: Config, g: Graph, before: Graph) -> None:
+    """Take out what a download says about the vocabulary as a whole (facts.py): ontology.yaml says it. What the project's files
+    say too stays."""
+    said = names(config)
+    for s in {*g.subjects(RDF.type, SKOS.ConceptScheme)}:
+        about_module(said, s, config, whole=True)
+        for p in DERIVED:
+            said += g.triples((s, p, None))
+    for t in said:
+        if t not in before:
+            g.remove(t)
 
 
 def undeclare(g: Graph) -> None:
@@ -235,7 +250,7 @@ def split(config: Config, edited: Graph | str, modules: list[str] | None = None,
     sources = Outward(config)
     edited, unclear = take_back(sources, edited, before)
     result.unclear = sorted(_curie(config, s) if isinstance(s, URIRef) else "a definition" for s in unclear)
-    edited = _normalise(config, sources, edited, result, owner)
+    edited = _normalise(config, sources, edited, result, owner, before)
     keep_sides(edited, before)
 
     # New subjects: terms go into their module (by skos:inScheme), a module's scheme into its scheme file,

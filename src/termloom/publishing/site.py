@@ -23,6 +23,7 @@ from ..files.namespaces import CMNS_AV
 from ..files.project import SITE_MARKER, LoadedProject
 from ..files.source_files import shown_sources
 from ..model.articles import find
+from ..model.facts import cite
 from ..model.guidance import to_html as guidance_html
 from ..services.packs import SERVED, essentials
 from .addresses import write_addresses
@@ -138,7 +139,7 @@ class SiteBuilder(SiteViews):
         )
         names: dict = self.env.globals
         names.update({"inline_script": Markup(INLINE_SCRIPT), "speculation_rules": Markup(SPECULATION_RULES),
-                      "icon": icon, "status_icons": STATUS_ICONS, "credit": credit, "credits": credits})
+                      "icon": icon, "status_icons": STATUS_ICONS, "credit": credit, "credits": credits, "cite": cite})
         self.env.filters["change_html"] = change_html
         self.env.filters["isoday"] = day_words
         self.env.filters["contributors"] = contributors

@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 from markupsafe import Markup
 from rdflib import Graph, Literal, URIRef
-from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS
+from rdflib.namespace import DCTERMS, RDF, RDFS, SKOS
 
 from .. import PACKAGE
 from ..files.foundation import foundation_title
@@ -301,6 +301,8 @@ def write_machine_files(site: SiteBuilder, modules: list[dict], views: dict, ont
                         groups: dict | None = None) -> None:
     """For programs and language models: api/index.json and api/m/<module>.json (every module, with each
     term's page and data), llms.txt (llmstxt.org) and .htaccess (content negotiation on Apache)."""
+    from ..model.facts import cite
+
     address = site.cfg.site_url.rstrip("/") + "/" if site.cfg.site_url else ""
 
     def entry(v) -> dict:
@@ -316,7 +318,10 @@ def write_machine_files(site: SiteBuilder, modules: list[dict], views: dict, ont
                                                  encoding="utf-8")
     index = {"title": site.cfg.title, "description": site.cfg.description or None, "version": site.cfg.version or None,
              "license": site.cfg.license.to_dict() if site.cfg.license else None,
-             "sources": [x.to_dict() for x in site.cfg.sources], "site": address or None, "modules": [], "groups": "api/groups.json",
+             "sources": [x.to_dict() for x in site.cfg.sources], "creators": [x.to_dict("name") for x in site.cfg.creators],
+             "contributors": [x.to_dict("name") for x in site.cfg.contributors],
+             "publisher": site.cfg.publisher.to_dict("name") if site.cfg.publisher else None, "created": site.cfg.created or None,
+             "cite": cite(site.cfg) or None, "site": address or None, "modules": [], "groups": "api/groups.json",
              "downloads": [f"downloads/{d['name']}" for d in downloads],
              "llms": "llms.txt", "digest": "api/digest.json", "readiness": "api/readiness.json",
              "packs": [f"packs/{p.name}.json" for p in packs or []]}
@@ -351,6 +356,8 @@ def write_machine_files(site: SiteBuilder, modules: list[dict], views: dict, ont
     n_onto = sum(1 for o in onto.values() if o.kind != "individual")
     lines += [f"> {site.cfg.description}" if site.cfg.description else
               f"> A shared vocabulary: {len(views)} terms{f', {n_onto} classes and properties' if n_onto else ''}, with their definitions.", ""]
+    if text := cite(site.cfg):
+        lines += [f"How to cite it: {text}", ""]
     credit = lambda c: f"[{c.title}]({c.url})" if c.url else c.title  # noqa: E731
     if site.cfg.license:
         lines += [f"License: {credit(site.cfg.license)}", ""]
@@ -391,14 +398,14 @@ def published_graph(views: SiteViews) -> Graph:
     from ..model.groups import inferred_members
 
     g.addN((*t, g) for t in inferred_members(views.g))  # an ordered group's members (S36), for tools that don't infer
-    from ..model.ontology import add_credits, focus, header, value_types
+    from ..model.facts import about_module
+    from ..model.ontology import focus, header, value_types
 
     g.addN((s, RDF.type, c, g) for s, c in value_types(views.g))  # the class of each value, too
     g.addN((*t, g) for t in focus(views.cfg, views.g))  # from a term to the one thing it is the word for
-    for s in views.g.subjects(RDF.type, SKOS.ConceptScheme):
-        if views.cfg.version:
-            g.add((s, OWL.versionInfo, Literal(views.cfg.version)))
-        add_credits(g, s, views.cfg)
+    schemes = set(views.g.subjects(RDF.type, SKOS.ConceptScheme))
+    for s in schemes:
+        about_module(g, s, views.cfg, whole=len(schemes) == 1 and not views.onto_slugs)
     if views.onto_slugs:
         g += header(views.cfg)
     from ..files.namespaces import declarations

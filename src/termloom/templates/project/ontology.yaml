@@ -6,6 +6,17 @@ description: __DESCRIPTION_YAML__
 base_iri: __BASE_IRI__
 prefix: __PREFIX_YAML__
 
+# The day this vocabulary was first made, and who made it: in the downloads, and in how to cite it.
+created: __CREATED__
+# creators:
+#   - name: Example Freight Institute
+#     url: https://freight.example.com/   # or an ORCID; may be left out
+
+# What others may do with it: at the foot of every page and in the downloads.
+# license:
+#   title: CC BY 4.0
+#   url: https://creativecommons.org/licenses/by/4.0/
+
 # The first language is the default. Add more for translations, e.g. [en, nl, de].
 languages: [en]
 

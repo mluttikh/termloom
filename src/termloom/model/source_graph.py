@@ -15,7 +15,7 @@ from typing import NamedTuple
 from urllib.parse import unquote
 
 from rdflib import BNode, Graph, Literal, URIRef
-from rdflib.namespace import DC, DCTERMS
+from rdflib.namespace import DC, DCTERMS, VANN
 from rdflib.term import Node
 
 from ..files.config import Config
@@ -125,5 +125,5 @@ def outward_prefixes(prefixes: dict[str, str]) -> dict[str, str]:
     """With those of what these files say of a source (unless the project uses such a name for something else)."""
     from . import engine
 
-    more = engine.module("sourceout").call("outwardPrefixes", {})
+    more = {**engine.module("sourceout").call("outwardPrefixes", {}), "vann": str(VANN)}  # vann: facts.py
     return {**{k: v for k, v in more.items() if v not in prefixes.values()}, **prefixes}

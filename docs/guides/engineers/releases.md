@@ -70,7 +70,8 @@ termloom release files --out dist/
 
 The version is part of the published data, so people can tell which one they have:
 
-- the ontology header gets `owl:versionInfo "1.0.0"` and `owl:versionIRI <ontology IRI>/1.0.0`;
+- the ontology header gets `owl:versionInfo "1.0.0"` and `owl:versionIRI <ontology IRI>/1.0.0`, and from the second release on
+  `owl:priorVersion`. When [identifiers open](../stewards/publishing.md#identifiers-that-open), the address of a version leads to its release;
 - every module's concept scheme gets `owl:versionInfo "1.0.0"`;
 - the website's footer and home page show it, with a link to the releases.
 

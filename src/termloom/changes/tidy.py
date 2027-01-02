@@ -292,7 +292,7 @@ def sources_back(config: Config, files: dict[Path, Graph], result: TidyPlan) -> 
     sources/<key>.md, and the terms name them as the project does."""
     from ..files.source_files import parse_source, shown
     from ..model.source_graph import RESTRICTED, Outward
-    from .bundle import _drop, undeclare
+    from .bundle import _drop, leave_about, undeclare
     from .import_sources import described, plan_graph
     from .source_return import take_back
 
@@ -318,6 +318,7 @@ def sources_back(config: Config, files: dict[Path, Graph], result: TidyPlan) -> 
             now.add((s, DCTERMS.source, Literal(RESTRICTED)))
         _drop(now, [s for s in keys if (s, None, None) in now])
         undeclare(now)
+        leave_about(config, now, Graph())
         if not isomorphic(now, g):
             result.read[path] = now
     for c in found["changes"]:

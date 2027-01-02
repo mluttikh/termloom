@@ -6,6 +6,7 @@ import difflib
 import os
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 import yaml
@@ -44,6 +45,15 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("sources[].title", "(required)", "What the vocabulary was made from, such as a standard or a data set that asks for "
      "credit. Shown at the foot of every page. A term's own source goes in the term, under *Sources*."),
     ("sources[].url", '""', "Its address. In RDF it is a `dcterms:source`."),
+    ("creators[].name", "(required)", "Who made the vocabulary: a person or an organization, as it should be named in a citation. See "
+     "[Who made it, and how to cite it](../guides/stewards/publishing.md#who-made-it-and-how-to-cite-it)."),
+    ("creators[].url", '""', "Their address, such as an ORCID (`https://orcid.org/…`) or a website. In RDF it is a `dcterms:creator`."),
+    ("contributors[].name", "(required)", "Who helped. Published in the downloads as `dcterms:contributor`."),
+    ("contributors[].url", '""', "Their address."),
+    ("publisher.name", '""', "The organization that publishes the vocabulary. Published in the downloads as `dcterms:publisher`."),
+    ("publisher.url", '""', "Its address."),
+    ("created", '""', "When the vocabulary was first made: a day, a month or a year, as in `2019-03-01`, `2019-03` or `2019`. A new "
+     "project has the day it was made."),
     ("languages", "[en]", "Languages of names and definitions. The first is the default; the others are "
      "translations."),
     ("prefixes", "{}", "Extra prefixes for links to other vocabularies, such as `wd: http://www.wikidata.org/entity/`."),
@@ -350,13 +360,14 @@ class DataSource:
 
 @dataclass
 class Credit:
-    """The vocabulary's license, or one of the sources it was made from: a name, and an address if it has one."""
+    """The vocabulary's license, a source it was made from, or who made it: a name, and an address if it has one."""
 
     title: str
     url: str = ""
 
-    def to_dict(self) -> dict[str, str]:
-        return {"title": self.title, **({"url": self.url} if self.url else {})}
+    def to_dict(self, key: str = "title") -> dict[str, str]:
+        """`key`: what its name is called; "name" for a person or an organization."""
+        return {key: self.title, **({"url": self.url} if self.url else {})}
 
 
 @dataclass
@@ -404,6 +415,10 @@ class Config:
     version: str = ""  # of the last release
     license: Credit | None = None  # what others may use it under
     sources: list[Credit] = field(default_factory=list)  # what it was made from
+    creators: list[Credit] = field(default_factory=list)  # who made it
+    contributors: list[Credit] = field(default_factory=list)  # who helped
+    publisher: Credit | None = None
+    created: str = ""  # a day, a month or a year, as in 2019-03-01, 2019-03 or 2019
     reasoner: str = ""  # hermit or elk; "" means the Reasoner workflow skips its check
     languages: list[str] = field(default_factory=lambda: ["en"])
     prefixes: dict[str, str] = field(default_factory=dict)
@@ -547,6 +562,8 @@ def _read_yaml(root: Path, text: str | None):
         return yaml.safe_load((root / CONFIG_FILE).read_text(encoding="utf-8") if text is None else text) or {}
     except UnicodeDecodeError as exc:
         raise ConfigError(f"{CONFIG_FILE} {not_utf8(exc)}") from None
+    except ValueError as exc:  # a date such as 2019-02-30
+        raise ConfigError(f"{CONFIG_FILE} has a date that doesn't exist: {exc}.") from None
     except yaml.YAMLError as exc:
         mark = getattr(exc, "problem_mark", None)
         why = " ".join(str(getattr(exc, "problem", None) or "it isn't valid YAML").split())
@@ -746,6 +763,10 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
         version=str(raw.get("version") or "").strip(),
         license=_credit(raw["license"], "license") if raw.get("license") else None,
         sources=_sources(raw.get("sources")),
+        creators=_people(raw.get("creators"), "creators"),
+        contributors=_people(raw.get("contributors"), "contributors"),
+        publisher=_credit(raw["publisher"], "publisher", "name") if raw.get("publisher") else None,
+        created=_created(raw.get("created")),
         reasoner=reasoner,
         languages=[str(x) for x in raw.get("languages") or ["en"]],
         prefixes={str(k): str(v) for k, v in (raw.get("prefixes") or {}).items()},
@@ -778,16 +799,37 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
     )
 
 
-def _credit(raw, where: str) -> Credit:
-    """`license`, or an entry of `sources`: {title, url}."""
-    if not isinstance(raw, dict) or not str(raw.get("title") or "").strip():
+def _credit(raw, where: str, key: str = "title") -> Credit:
+    """`license`, or an entry of `sources`: {title, url}; who made it: {name, url}."""
+    if not isinstance(raw, dict) or not str(raw.get(key) or "").strip():
         example = ("{title: CC BY 4.0, url: https://creativecommons.org/licenses/by/4.0/}" if where == "license"
-                   else "- {title: UN/LOCODE, url: https://unece.org/trade/uncefact/unlocode}")
-        raise ConfigError(f"{where} needs a 'title', and a 'url' if it has one, as in {example}")
+                   else "- {title: UN/LOCODE, url: https://unece.org/trade/uncefact/unlocode}" if key == "title"
+                   else f"{'' if where == 'publisher' else '- '}{{name: Example Freight Institute, url: https://freight.example.com/}}")
+        raise ConfigError(f"{where} needs a '{key}', and a 'url' if it has one, as in {example}")
     url = str(raw.get("url") or "").strip()
     if url and not re.fullmatch(r"https?://[^\s/<>\"{}|\\^`]+[^\s<>\"{}|\\^`]*", url):
         raise ConfigError(f"{where}: url is a whole web address, starting with https://, not '{url}'")
-    return Credit(title=" ".join(str(raw["title"]).split()), url=url)
+    return Credit(title=" ".join(str(raw[key]).split()), url=url)
+
+
+def _people(raw, setting: str) -> list[Credit]:
+    """`creators` and `contributors`: who made it, and who helped."""
+    if raw is not None and not isinstance(raw, list):
+        raise ConfigError(f"{setting} is a list, as in - {{name: Example Freight Institute, url: https://freight.example.com/}}")
+    return [_credit(x, f"every entry of '{setting}'", "name") for x in raw or []]
+
+
+def _created(raw) -> str:
+    """A day, a month or a year. YAML reads 2019-03-01 as a date and 2019 as a number."""
+    text = "" if raw is None else str(raw).strip()
+    if text:
+        try:
+            if not re.fullmatch(r"\d{4}(-\d\d){0,2}", text):
+                raise ValueError
+            date.fromisoformat(text + "-01" * ((10 - len(text)) // 3))
+        except ValueError:
+            raise ConfigError(f"created is a day, a month or a year, as in 2019-03-01, 2019-03 or 2019, not '{text}'") from None
+    return text
 
 
 def _sources(raw) -> list[Credit]:

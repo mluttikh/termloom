@@ -26,6 +26,7 @@ from rdflib.term import Node
 
 from ..files.config import Config, External, Module
 from ..files.namespaces import CMNS_AV
+from .facts import about_ontology
 
 CLASS_TYPES = (OWL.Class, RDFS.Class)
 PROPERTY_KINDS = {OWL.ObjectProperty: "object", OWL.DatatypeProperty: "datatype",
@@ -227,22 +228,8 @@ def header(config: Config) -> Graph:
         g.add((o, DCTERMS.description, Literal(config.description, lang=config.default_language)))
     for iri in config.ontology.imports:
         g.add((o, OWL.imports, URIRef(iri)))
-    if config.version:
-        g.add((o, OWL.versionInfo, Literal(config.version)))
-        g.add((o, OWL.versionIRI, URIRef(f"{config.ontology_iri}/{config.version}")))
-    add_credits(g, o, config)
+    about_ontology(g, o, config)
     return g
-
-
-def add_credits(g: Graph, node: Node, config: Config) -> None:
-    """The license and the sources of ontology.yaml, on a node that doesn't say its own. DCMI's license and source are
-    resources, so one without an address is a text: dcterms:rights for a license, a literal for a source."""
-    said = config.license
-    if said and (node, DCTERMS.license, None) not in g and (node, DCTERMS.rights, None) not in g:
-        g.add((node, DCTERMS.license, URIRef(said.url)) if said.url else (node, DCTERMS.rights, Literal(said.title)))
-    if (node, DCTERMS.source, None) not in g:
-        for source in config.sources:
-            g.add((node, DCTERMS.source, URIRef(source.url) if source.url else Literal(source.title)))
 
 
 # -- class expressions in words -----------------------------------------------------------------

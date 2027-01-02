@@ -7,7 +7,7 @@ CHANGELOG.md, as an ordinary change for a pull request. When that is merged, the
 rules) and the notes, and creates the Git tag and the GitHub release with them.
 
 The version appears in the published data as owl:versionInfo (on the ontology header and every module's
-concept scheme) and owl:versionIRI <ontology IRI>/<version>.
+concept scheme) and owl:versionIRI <ontology IRI>/<version>, which the website sends on to the release (addresses.py).
 """
 
 from __future__ import annotations
@@ -18,11 +18,9 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
+from ..files.changelog import CHANGELOG, VERSION
 from ..files.config import CONFIG_FILE, Config
 from ..files.project import LoadedProject
-
-VERSION = re.compile(r"\d+(\.\d+){0,2}([-+][0-9A-Za-z.-]+)?")
-CHANGELOG = "CHANGELOG.md"
 
 
 class ReleaseError(Exception):
