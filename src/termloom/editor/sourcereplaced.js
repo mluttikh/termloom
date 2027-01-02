@@ -6,6 +6,7 @@
 //   replacedItems(list, {me, modules}) the Inbox's items (inbox.js), one for each source, for those who look after some of it
 //   renewed(V, key, from, to, places)  the changed files when an entity names `to` instead of `from`: [{path, text}]
 //   renewedArticle(text, from, to, places)  the same of an article's text
+import { schemeIri } from "./modules.js";
 import { myModules } from "./inbox.js";
 import { DEFINITION_TEXTS } from "./page.js";
 import { Draft } from "./edits.js";
@@ -24,7 +25,7 @@ export function replacedSources(V, O, index = null) {
     if (!next) continue;
     const newer = all.find((x) => x.key === next.key), named = new Set([...(newer?.modules || []), ...(newer?.entities || []).map((e) => e.key), ...(newer?.articles || []).map((a) => `article ${a.id}`)]);
     const uses = [
-      ...s.modules.filter((id) => !named.has(id)).map((id) => ({ kind: "module", key: V.s.baseIri + id, id, title: V.s.modules.find((m) => m.id === id)?.title || id, places: [], quoted: false, name: nameForSource(V.s, V.s.baseIri + id) })),
+      ...s.modules.filter((id) => !named.has(id)).map((id) => ({ kind: "module", key: schemeIri(V.s, id), id, title: V.s.modules.find((m) => m.id === id)?.title || id, places: [], quoted: false, name: nameForSource(V.s, schemeIri(V.s, id)) })),
       ...s.entities.filter((e) => !named.has(e.key)).map((e) => ({ kind: "entity", key: e.key, id: "", title: e.name, places: e.places, quoted: e.quoted, name: nameForSource(V.s, e.key) })),
       ...s.articles.filter((a) => !named.has(`article ${a.id}`)).map((a) => ({ kind: "article", key: "", id: a.id, title: a.title, places: [], quoted: false, name: articleFileName(index, a.id) })),
     ].filter((u) => replacementFor(V.s, record, u.name));

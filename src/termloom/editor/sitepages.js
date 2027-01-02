@@ -1,6 +1,7 @@
 // The website's entity pages, made with the editor's own page (page.js) when the site is built: termloom
 // build calls load() once with the project, then render() for the pages, a few hundred at a time (engine.py).
 
+import { schemeIri } from "./modules.js";
 import { neighbours as agentNeighbours, search as agentSearch } from "./agent.js";
 import { articlesFor, curieOf, indexFrom, moduleOfArticle, readFrontMatter, versionsOf } from "./articleindex.js";
 import { articleText, indexArticles, renderArticle, renderNote } from "./articles.js";
@@ -344,8 +345,13 @@ function subjectOf(key) {
     .map((a) => [iri(key), iri(SCHEMA() + "subjectOf"), iri(site + A.url[a.id].replace(/\.html$/, ""))]);
 }
 
+function moduleHref(root, k) {
+  const mod = (V.s.modules || []).find((m) => schemeIri(V.s, m) === k);
+  return mod ? `${root}m/${mod.id}.html` : null;
+}
+
 function nameOfAny(k) {
-  const mod = (V.s.modules || []).find((x) => V.s.baseIri + x.id === k);
+  const mod = (V.s.modules || []).find((x) => schemeIri(V.s, x) === k);
   return mod ? mod.title || mod.id : nameOfKey(k) || k;
 }
 
@@ -359,7 +365,7 @@ export function articlePages({ ids }) {
     const root = "../".repeat(A.url[id].split("/").length - 1);
     const links = articleLinks(root);
     const r = renderArticle(V, O, A.index, id, A.texts[a.path], { ...links, dropTitle: true, sections: true, parts: true });
-    const about = a.about.map((k) => ({ key: k, name: nameOfAny(k), href: links.href(k) || ((V.s.modules || []).some((m) => V.s.baseIri + m.id === k) ? `${root}m/${k.slice(V.s.baseIri.length)}.html` : null),
+    const about = a.about.map((k) => ({ key: k, name: nameOfAny(k), href: links.href(k) || moduleHref(root, k),
       deprecated: ["deprecated", "withdrawn"].includes((V.terms.get(k) || O.items.get(k) || {}).status) }));
     const backlinks = A.index.articles.filter((b) => b.articleLinks.includes(id) && (b.translationOf || b.id) !== (a.translationOf || a.id)).map((b) => ({ title: b.title, href: links.articleHref(b.id) }));
     const absolute = site ? site + A.url[id].replace(/\.html$/, "") : "";

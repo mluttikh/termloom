@@ -4,6 +4,7 @@
 // The rules are described in rules.json. Rules that need other tools stay in Python: SHACL shapes
 // (pyshacl), competency questions (SPARQL), review campaigns and the layout of the files on disk.
 
+import { schemeIri } from "./modules.js";
 import { ADAPTED } from "./follow.js";
 import { NS, iri, parse, compareStrings } from "./turtle.js";
 import { Graph } from "./store.js";
@@ -106,7 +107,7 @@ export class Project {
     if (this.external.size) this.data.outside = this.external;
     this.prefixUses = Object.fromEntries([...uses].filter(([, ps]) => ps.size > 1).map(([v, ps]) => [v, sortedStrings(ps)]));
     this.lang = settings.defaultLanguage;
-    this.schemes = new Map(settings.modules.map((m) => [settings.baseIri + m.id, m]));
+    this.schemes = new Map(settings.modules.map((m) => [schemeIri(settings, m), m]));
   }
 
   // -- names, as project.py -------------------------------------------------------------------------
@@ -574,7 +575,7 @@ function groupChecks(P, add) {
 function structureChecks(P, add) {
   for (const c of P.concepts()) {
     const files = P.subjectFiles.get(c.v) || [];
-    const clash = P.s.modules.find((m) => P.s.baseIri + m.id === c.v);
+    const clash = P.s.modules.find((m) => schemeIri(P.s, m) === c.v);
     if (clash) {
       const own = files.find((f) => !f.endsWith("/_scheme.ttl"));
       add(WARNING, "module-identifier", c, `is a term with the same identifier as the module '${clash.title}', '${clash.id}'. So computers see one thing, with the names and definitions of both. Give one of them another identifier${own ? `; the term is in ${own}` : ""}.`);
@@ -582,12 +583,12 @@ function structureChecks(P, add) {
     }
     if (files.length > 1) add(WARNING, "split-definition", c, `is described in more than one file (${sortedStrings(files).join(", ")}); keep one file per term.`);
     const module = files.length ? P.moduleForPath(files[0]) : null;
-    if (module && !P.data.has(c, SKOS("inScheme"), iri(P.s.baseIri + module.id))) {
+    if (module && !P.data.has(c, SKOS("inScheme"), iri(schemeIri(P.s, module)))) {
       add(WARNING, "wrong-folder", c, `is stored in the '${module.title}' folder but is not part of that module.`);
     }
   }
   for (const m of P.s.modules) {
-    if (!P.isA(iri(P.s.baseIri + m.id), SKOS("ConceptScheme"))) {
+    if (!P.isA(iri(schemeIri(P.s, m)), SKOS("ConceptScheme"))) {
       add(ERROR, "missing-scheme", null, `Module '${m.id}' has no concept scheme file. Run 'termloom add module ${m.id}' or create ${m.path}/_scheme.ttl.`);
     }
   }
@@ -1060,7 +1061,7 @@ function moduleChecks(P, add) {
   const f = new Facts(P);
   for (const m of P.s.modules) {
     const classes = f.classes.get(m.id).length;
-    if (m.aim === "vocabulary" && classes) add(INFO, "aim-behind", iri(P.s.baseIri + m.id), `has the aim 'vocabulary' (shared words), but it has ${classes} class${classes === 1 ? "" : "es"}. Is it an ontology? Then set 'aim: ontology' in ontology.yaml.`);
+    if (m.aim === "vocabulary" && classes) add(INFO, "aim-behind", iri(schemeIri(P.s, m)), `has the aim 'vocabulary' (shared words), but it has ${classes} class${classes === 1 ? "" : "es"}. Is it an ontology? Then set 'aim: ontology' in ontology.yaml.`);
     for (const c of f.circular(m)) add(WARNING, "circular-definition", c, `has a definition that uses its own name, '${f.text(c, SKOS("prefLabel"))}'. Say what kind of thing it is and what sets it apart, in other words.`);
     for (const c of f.compound(m)) add(INFO, "compound-name", c, `has a name with 'and', 'or' or '/': '${f.text(c, SKOS("prefLabel"))}'. If it covers two things, make two terms.`);
     for (const [c, alt, other] of f.synonymClashes(m)) add(WARNING, "synonym-is-other-term", c, `has the other name '${alt}', which is the name of another term, ${P.describe(other)}. Remove the other name, or merge the terms.`);
@@ -1068,7 +1069,7 @@ function moduleChecks(P, add) {
     for (const c of f.singleNarrower(m)) add(INFO, "single-narrower", c, "has only one narrower term. Is the narrower term really different, or are more kinds missing?");
     const tops = f.tops(m);
     // A list without any broader term has no tree to tidy.
-    if (tops.length > MANY_TOP_TERMS && tops.length < f.terms.get(m.id).length) add(INFO, "many-top-terms", iri(P.s.baseIri + m.id), `has ${tops.length} top terms. Group them under a few broader terms, so the tree is easier to use.`);
+    if (tops.length > MANY_TOP_TERMS && tops.length < f.terms.get(m.id).length) add(INFO, "many-top-terms", iri(schemeIri(P.s, m)), `has ${tops.length} top terms. Group them under a few broader terms, so the tree is easier to use.`);
     // A draft may still wait for its translation; an approved term may not.
     if (P.s.languages.length > 1) for (const [c, langs] of f.untranslated(m)) add(f.approved(c) ? WARNING : INFO, "missing-translation", c, `has no name or definition in ${langs.join(", ")}.`);
     for (const [s, missing] of f.propertiesWithoutDomainOrRange(m)) add(WARNING, "property-domain-range", s, `has no ${missing.join(" and no ")}.`);

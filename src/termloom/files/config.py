@@ -164,6 +164,8 @@ SETTINGS: list[tuple[str, str, str]] = [
     ("readiness.ai.allow", "[]", "Abbreviations names may use, such as `[SKU, ETA]`, besides well-known ones such as "
      "ID, ISO and VAT."),
     ("modules[].id", "(required)", "The module's identifier; also the last part of its scheme's IRI."),
+    ("modules[].iri", "`base_iri` + the id", "The module's own address (its `skos:ConceptScheme`). Only for a vocabulary that had another one before it "
+     "came to termloom; `termloom init --from` fills it in."),
     ("modules[].title", "the id", "The module's name, shown on the website."),
     ("modules[].path", "vocab/<id>", "Folder with the module's term files."),
     ("modules[].steward", '""', "GitHub user (`@name`) or team who looks after the module; feedback is assigned "
@@ -220,6 +222,7 @@ class Module:
     aim: str = ""  # a key of AIMS; "": worked out from what is in it (editor/guide.js)
     description: str = ""
     layout: str = "flat"  # "flat": <path>/<id>.ttl; "by-letter": <path>/<first letter>/<id>.ttl
+    iri: str = ""  # its address, when that isn't base_iri + id
     letters: int = 1  # by-letter: how many characters of the id get a folder, each inside the one before
 
     def term_file(self, cid: str) -> str:
@@ -500,7 +503,8 @@ class Config:
         return self.base_iri + concept_id
 
     def scheme_iri(self, module_id: str) -> str:
-        return self.base_iri + module_id
+        """A module's address: that of its skos:ConceptScheme."""
+        return next((m.iri for m in self.modules if m.id == module_id and m.iri), "") or self.base_iri + module_id
 
     def rel(self, path: Path) -> str:
         """`path` relative to the project's folder, with forward slashes (a path outside it: as it is). The
@@ -653,6 +657,9 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
         letters = m.get("letters", 1)
         if type(letters) is not int or not 1 <= letters <= MAX_LETTERS:
             raise ConfigError(f"module '{m['id']}': letters must be a whole number from 1 to {MAX_LETTERS}")
+        iri = str(m.get("iri") or "").strip()
+        if iri and (problem := iri_problem(iri.rstrip("/#") + "/")):
+            raise ConfigError(f"module '{m['id']}': iri {problem}")
         modules.append(
             Module(
                 id=str(m["id"]),
@@ -663,8 +670,12 @@ def load_config(root: Path | None = None, text: str | None = None) -> Config:
                 description=str(m.get("description", "")),
                 layout=layout,
                 letters=letters,
+                iri=iri,
             )
         )
+    addresses = [m.iri or base_iri + m.id for m in modules]
+    if twice := next((m for m, a in zip(modules, addresses, strict=True) if addresses.count(a) > 1), None):
+        raise ConfigError(f"module '{twice.id}' has the same address as another module: {twice.iri or base_iri + twice.id}")
 
     gh = raw.get("github") or {}
     site = raw.get("site") or {}

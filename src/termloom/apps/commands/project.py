@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shlex
 import sys
 from pathlib import Path
@@ -17,6 +18,12 @@ def options_init(sub) -> None:
                        description="Makes a folder with the settings, the rules and the GitHub workflows of a new vocabulary. In a terminal it asks "
                                    "for the name and the web address. In a script, give --title and --base-iri.")
     s.add_argument("directory", nargs="?", help="folder to create it in (default: the current folder; it asks when that isn't empty)")
+    s.add_argument("--from", dest="source", metavar="FILE", help="a SKOS vocabulary to go on with (.ttl, .rdf, .nt or .jsonld): its terms keep their addresses. "
+                   "For one that somebody else looks after, use 'termloom external add' instead")
+    use = s.add_mutually_exclusive_group()
+    use.add_argument("--in-use", action="store_true", default=None, help="with --from: people use these terms already, so those with a definition are approved")
+    use.add_argument("--drafts", dest="in_use", action="store_false", help="with --from: every term without a status is a draft")
+    s.add_argument("--language", help="with --from: the language of names that don't say it, and the project's first, such as en")
     s.add_argument("--title", help="the vocabulary's name")
     s.add_argument("--base-iri", help="start of every term's identifier, e.g. https://data.example.com/def/")
     s.add_argument("--prefix", help="short name for the base IRI, e.g. ex (default: made from the title)")
@@ -76,9 +83,78 @@ def _ask_for_project(args) -> None:
     print()
 
 
+def _bring(args) -> int:
+    """`init --from`: a project from a SKOS vocabulary."""
+    from ...changes.bundle import read_edited
+    from ...changes.from_skos import plan, untagged, without_status
+    from ...files.names import slugify
+    from ..bring import REPORT, bring, kept, sentence
+    from ..scaffold import DEFAULT_SPEC, init_project, short_name
+
+    file = Path(args.source)
+    if not file.is_file():
+        raise Stop(f"There is no file {args.source}.")
+    source = read_edited(file)
+    asks, language, in_use = sys.stdin.isatty() and not args.dry_run, args.language or "", args.in_use
+    if asks and not language and (n := untagged(source)):
+        language = _ask(f"{n:,} names and notes don't say their language. Which one is it?", "en",
+                        lambda x: "" if re.fullmatch(r"[a-z]{2,3}(-[a-z0-9]{2,8})*", x.lower()) else "A short code, such as en or nl.")
+    if in_use is None and asks and without_status(source):
+        in_use = _ask("Are these terms in use already? Then those with a definition are approved, and the others are drafts.", "y",
+                      lambda x: "" if x.lower() in ("y", "yes", "n", "no") else "Answer y or n.").lower().startswith("y")
+    base = args.base_iri if not args.base_iri or args.base_iri.endswith(("/", "#")) else f"{args.base_iri}/"
+    found = plan(source, file.stem, title=args.title or "", base_iri=base or "", language=language, in_use=bool(in_use))
+    here = Path.cwd()
+    if not args.directory:
+        empty = not any(p.name not in (".git", ".DS_Store") and p.resolve() != file.resolve() for p in here.iterdir())
+        args.directory = "." if empty else slugify(found.title)
+    target = Path(args.directory).resolve()
+    if (target / "ontology.yaml").exists() and not args.force:
+        raise FileExistsError(f"{target / 'ontology.yaml'} already exists. Choose another folder: termloom init FOLDER --from {args.source}")
+    prefix = args.prefix or found.prefix or short_name(found.title)
+
+    def make(root: Path) -> None:
+        init_project(root, title=found.title, base_iri=found.base_iri, prefix=prefix, repo=args.repo or "",
+                     description=args.description or found.description, tool_spec=args.tool_spec or DEFAULT_SPEC, host=args.host)
+
+    done = bring(found, target, source, file.name, make, dry_run=args.dry_run, force=args.force)
+    tell(args, folder=str(target), files={"added": done.files, "changed": [], "removed": []}, terms=found.terms, groups=found.groups,
+         kept=kept(found), changed={k: len(v) for k, v in found.changed.items()}, leftOut={k: len(v) for k, v in found.left_out.items()},
+         decide={k: len(v) for k, v in found.decide.items()}, errors={rule: n for rule, n, _ in done.wrong})
+    print(f"{found.title}, in {', '.join(found.languages)}")
+    if found.creators:
+        print(f"Made by {', '.join(x.title for x in found.creators)}")
+    for title, lines in (("Kept", kept(found)), *((t, [sentence(k, len(v)) for k, v in x.items()]) for t, x in (
+            ("Changed", found.changed), ("Left out", found.left_out), ("For you to decide", found.decide)))):
+        if lines:
+            print(f"\n{title}")
+            print("\n".join(f"  {x}" for x in lines))
+    if done.wrong:
+        print("\nMistakes that were in the file, for you to repair")
+        print("\n".join(f"  {n:,} × {text}" if n == 1 else f"  {n:,} × {rule}, such as: {text}" for rule, n, text in done.wrong))
+    print("\nCompared: what this project publishes says the same as the file, apart from what is listed here.")
+    if args.dry_run:
+        print(f"Would make {len(done.files)} files in {target} (nothing written: --dry-run).")
+        return 0
+    print(f"Created {len(done.files)} files in {target}. The whole list of changes is in {REPORT}.")
+    if args.foundation:
+        from ...files import foundation
+
+        for line in foundation.choose(load_config(target), args.foundation):
+            print(line)
+    into = "" if target == here else f"cd {shlex.quote(args.directory)}, then "
+    print(f"Next: {into}termloom edit, to look at the terms in your browser.")
+    print("On GitHub: push the folder, then run 'termloom github setup' (labels and Pages).")
+    return 0
+
+
 def cmd_init(args) -> int:
     from ..scaffold import DEFAULT_SPEC, init_project, short_name
 
+    if args.source:
+        return _bring(args)
+    if args.language or args.in_use is not None:
+        raise Stop("--language, --in-use and --drafts are for a vocabulary that you bring: give its file with --from.")
     asks = not (args.title and args.base_iri)
     if asks and not sys.stdin.isatty():
         raise Stop("termloom init needs --title, the vocabulary's name, and --base-iri, the web address that every word's identifier starts "

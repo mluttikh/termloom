@@ -6,6 +6,8 @@ export interface Module {
   id: string;
   /** Its name. */
   title: string;
+  /** Its web address: that of its concept scheme. */
+  iri: string;
   /** Its folder. */
   path: string;
   /** Who approves its major changes: a user or team on GitHub. */

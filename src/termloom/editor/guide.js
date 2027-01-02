@@ -16,6 +16,7 @@
 // words that are here. scripts/replay_guide.py replays it on old versions of a vocabulary: run it after changing what the
 // guide suggests.
 
+import { schemeIri } from "./modules.js";
 import { NS, iri } from "./turtle.js";
 import { nameIndex, longest, norm } from "./testcards.js";
 import { Reasoner } from "./el.js";
@@ -116,7 +117,7 @@ function moduleGuide(P, f, m, questions, cards, classOf, nos) {
   // Not set in ontology.yaml: questions or classes say that it must become more than shared words.
   const aim = AIMS.includes(m.aim) ? m.aim : classes.length || properties.length || questions.length || cards.length ? "ontology" : "vocabulary";
   // What it covers: the description in ontology.yaml, or on the module itself, or its guidance.
-  const scheme = iri(P.s.baseIri + m.id);
+  const scheme = iri(schemeIri(P.s, m));
   const described = !!(m.description || f.text(scheme, NS.dcterms + "description") || f.text(scheme, NS.cmnsav + "usageNote"));
   const has = (t, p) => g.objects(t, p).length > 0;
   const iris = (xs) => xs.map((x) => (Array.isArray(x) ? x[0].v : x.v));

@@ -101,7 +101,7 @@ def home(config: Config, data: Graph, s, file_of=None) -> tuple[Path | None, str
         if module is None:
             return None, "it has no module (rdfs:isDefinedBy)"
         return Path(module.path) / ONTOLOGY_DIR / f"{rid}.ttl", ""
-    from ..model.groups import group_home, is_group
+    from ..model.groups import group_home, is_group, module_of_group
 
     if (s, RDF.type, SKOS.Concept) not in data and is_group(data, s):  # <module>/_groups/<id>.ttl
         iri = str(s)
@@ -109,9 +109,9 @@ def home(config: Config, data: Graph, s, file_of=None) -> tuple[Path | None, str
         if not ID_PATTERN.fullmatch(gid or "-") or not gid:
             return None, f"it is a group whose identifier isn't a name under {config.base_iri}"
         now = file_of(s) if file_of else None
-        module = config.module_for_path(now) if now else None
+        module = (config.module_for_path(now) if now else None) or module_of_group(config, data, s)
         if module is None:
-            return None, "it is a group outside the module folders"
+            return None, "it is a group outside the module folders, without terms of a module"
         return group_home(module.path, gid), ""
     if (s, RDF.type, SKOS.Concept) not in data:
         return None, "not a term, group, class, property, individual or module; termloom doesn't place these"
@@ -126,6 +126,8 @@ def home(config: Config, data: Graph, s, file_of=None) -> tuple[Path | None, str
     schemes = (set(data.objects(s, SKOS.inScheme)) | set(data.objects(s, SKOS.topConceptOf))
                | set(data.subjects(SKOS.hasTopConcept, s)))
     modules = [m for m in config.modules if URIRef(config.scheme_iri(m.id)) in schemes]
+    if len(modules) > 1 and file_of and (now := file_of(s)):  # in several: it stays where it is
+        modules = [m for m in modules if m == config.module_for_path(now)] or modules
     if len(modules) != 1:
         return None, "it is in no module (skos:inScheme)" if not modules else "it is in more than one module"
     return Path(modules[0].term_file(cid)), ""

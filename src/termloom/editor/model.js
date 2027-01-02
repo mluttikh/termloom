@@ -3,6 +3,7 @@
 // one term per file, only skos:broader stored, skos:topConceptOf when a term has no broader term,
 // status as an ADMS status, owl:deprecated true for deprecated terms.
 
+import { schemeIri } from "./modules.js";
 import { NS, iri, lit, parse, serialize, prefixesFor, termKey, compareStrings } from "./turtle.js";
 import { Graph, Lookup } from "./store.js";
 import { FIELDS, changed, withArticle } from "./fields.js";
@@ -603,7 +604,7 @@ export class Vocabulary {
   guidance(moduleId, lang = this.s.defaultLanguage) {
     const m = this.s.modules.find((x) => x.id === moduleId);
     const file = m && this.files.get(`${m.path}/_scheme.ttl`);
-    const scheme = this.s.baseIri + moduleId;
+    const scheme = schemeIri(this.s, moduleId);
     const found = (file ? file.triples : []).filter(([s, p, o]) => s.v === scheme && p.v === USAGE_NOTE && o.t === "lit");
     return (found.find(([, , o]) => (o.lang || "") === lang) || found.find(([, , o]) => !o.lang) || [, , { v: "" }])[2].v;
   }
@@ -613,7 +614,7 @@ export class Vocabulary {
     const m = this.s.modules.find((x) => x.id === moduleId);
     const path = `${m.path}/_scheme.ttl`;
     const file = this.files.get(path);
-    const scheme = this.s.baseIri + moduleId;
+    const scheme = schemeIri(this.s, moduleId);
     const triples = (file ? file.triples : [[iri(scheme), iri(RDF_TYPE), iri(SKOS("ConceptScheme"))]])
       .filter(([s, p, o]) => !(s.v === scheme && p.v === USAGE_NOTE && (o.lang || "") === lang));
     const value = text.replace(/\r\n?/g, "\n").trim();
@@ -639,7 +640,7 @@ export class Vocabulary {
     for (const [v, name] of fresh) {
       const s = iri(v);
       triples.push([s, iri(RDF_TYPE), iri(DATATYPE)], [s, iri(NS.rdfs + "label"), lit(name, this.s.defaultLanguage)],
-        [s, iri(NS.rdfs + "isDefinedBy"), iri(this.s.baseIri + form.module)]);
+        [s, iri(NS.rdfs + "isDefinedBy"), iri(schemeIri(this.s, form.module))]);
     }
     return { path, text: this.write(triples, file ? file.prefixes : {}) };
   }
@@ -651,7 +652,7 @@ export class Vocabulary {
    * as it was. */
   toForm(iriValue, triples, moduleId) {
     const mine = triples.filter(([s]) => s.v === iriValue);
-    const scheme = this.s.baseIri + moduleId;
+    const scheme = schemeIri(this.s, moduleId);
     const form = {
       iri: iriValue, module: moduleId, home: moduleId, labels: {}, synonyms: {}, searchNames: {}, definitions: {}, scopeNotes: {}, examples: {}, usage: {},
       history: {}, notes: {}, editorial: {}, changeNotes: [], quotedFrom: [], sources: [], experts: [], extra: { labels: {}, definitions: {}, scopeNotes: {} },
@@ -763,8 +764,8 @@ export class Vocabulary {
    * moves to another module (form.module differs from form.home) leaves its old module's skos:inScheme. */
   applyForm(triples, form) {
     const s = iri(form.iri);
-    const scheme = this.s.baseIri + form.module;
-    const oldScheme = form.home && form.home !== form.module ? this.s.baseIri + form.home : null;
+    const scheme = schemeIri(this.s, form.module);
+    const oldScheme = form.home && form.home !== form.module ? schemeIri(this.s, form.home) : null;
     const keep = triples.filter(([x, p, o]) => x.v !== form.iri ||
       (!MANAGED.has(p.v) && !(oldScheme && p.v === SKOS("inScheme") && o.v === oldScheme)));
     const out = [...keep];
@@ -882,7 +883,7 @@ export class Vocabulary {
         return { ok: false, reason: `"${this.label(t.iri)}" is ${this.statusByIri[status[2].v] || "published"} in the official vocabulary, and others may already use it. Set its status to deprecated (or withdrawn) instead.` };
       }
     }
-    const refs = this.referencesTo(t.iri).filter((r) => r.subject !== this.s.baseIri + t.module);
+    const refs = this.referencesTo(t.iri).filter((r) => r.subject !== schemeIri(this.s, t.module));
     if (refs.length) {
       const names = [...new Set(refs.map((r) => (this.terms.has(r.subject) ? this.label(r.subject)
         : this.ontology && this.ontology.items.has(r.subject) ? this.ontology.name(r.subject) : r.subject)))];

@@ -46,7 +46,7 @@ def project_settings(config: Config) -> dict:
                                                              "yes/no", "date", "date and time", "time",
                                                              "duration", "link")],
         "statuses": {name: str(iri) for name, iri in STATUSES.items()},
-        "modules": [{"id": m.id, "title": m.title, "path": m.path.strip("/"), "steward": m.steward,
+        "modules": [{"id": m.id, "title": m.title, "iri": config.scheme_iri(m.id), "path": m.path.strip("/"), "steward": m.steward,
                      "layout": m.layout, "letters": m.letters, "aim": m.aim,
                      "description": m.description} for m in config.modules],
         "aims": AIMS,

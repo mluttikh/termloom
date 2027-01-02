@@ -11,10 +11,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from rdflib import BNode, Graph, URIRef
-from rdflib.namespace import OWL, RDF, SKOS
+from rdflib.namespace import FOAF, OWL, RDF, SKOS
 from rdflib.term import Node
 
-from ..files.config import Config, Module
+from ..files.config import ID_PATTERN, Config, Module, reserved_id
 from ..files.fmt import prefixes_for
 from ..files.namespaces import CMNS_AV, declarations
 from ..files.project import IGNORED_DIRS
@@ -22,7 +22,8 @@ from ..files.source_files import SOURCES_DIR
 from ..files.turtle import parse_turtle, serialize
 from ..model.facts import DERIVED, about_module, names
 from ..model.foundation_out import copy_of, named, take_out
-from ..model.ontology import is_class, is_individual, module_of, property_kind
+from ..model.groups import group_home, is_group, listed, module_of_group
+from ..model.ontology import focus, is_class, is_individual, module_of, property_kind, value_types
 from ..model.source_graph import Outward, outward_prefixes
 from .source_return import take_back
 from .unchanged import keep_order, keep_sides, meaning, says
@@ -137,7 +138,7 @@ def _normalise(config: Config, sources: Outward, g: Graph, result: SplitResult, 
         g.remove((scheme, SKOS.hasTopConcept, c))
         g.add((c, SKOS.topConceptOf, scheme))
     # Protégé declares SKOS concepts and schemes as individuals; termloom's files don't say so.
-    skos_things = {s for t in (SKOS.Concept, SKOS.ConceptScheme) for s in g.subjects(RDF.type, t)}
+    skos_things = {s for t in (SKOS.Concept, SKOS.ConceptScheme, SKOS.Collection, SKOS.OrderedCollection) for s in g.subjects(RDF.type, t)}
     individuals = [s for s in g.subjects(RDF.type, OWL.NamedIndividual) if s in skos_things]
     for s in individuals:
         g.remove((s, RDF.type, OWL.NamedIndividual))
@@ -170,6 +171,9 @@ def leave_about(config: Config, g: Graph, before: Graph) -> None:
         about_module(said, s, config, whole=True)
         for p in DERIVED:
             said += g.triples((s, p, None))
+    said += focus(config, g)  # publishing works these out: the thing a term is the word for, the class of a value, ...
+    said += ((s, RDF.type, c) for s, c in value_types(g))
+    said += ((s, SKOS.member, x) for s in g.subjects(SKOS.memberList) for x in listed(g, s))
     for t in said:
         if t not in before:
             g.remove(t)
@@ -178,7 +182,7 @@ def leave_about(config: Config, g: Graph, before: Graph) -> None:
 def undeclare(g: Graph) -> None:
     """Take out what merge adds about borrowed properties: not part of a term file."""
     used = Graph()  # also of one that isn't used any more
-    for p in (CMNS_AV.usageNote, CMNS_AV.directSource, CMNS_AV.adaptedFrom):
+    for p in (CMNS_AV.usageNote, CMNS_AV.directSource, CMNS_AV.adaptedFrom, FOAF.focus):
         used.add((BNode(), p, BNode()))
     for t in declarations(used):
         g.remove(t)
@@ -265,6 +269,17 @@ def split(config: Config, edited: Graph | str, modules: list[str] | None = None,
         name = _curie(config, s)
         if s in scheme_module:
             path = config.root / scheme_module[s].path / SCHEME_FILE
+        elif (s, RDF.type, SKOS.Concept) not in edited and is_group(edited, s):  # in the module of most of its terms
+            module = module_of_group(config, edited, s)
+            gid = str(s)[len(config.base_iri):] if str(s).startswith(config.base_iri) else ""
+            if module is None or module not in mods:
+                result.problems.append(f"New group {name}: " + ("it belongs to another module; merge and split that module too." if module
+                                                                else "it has no terms of a module, so it has no folder. Put a term in it."))
+                continue
+            if not ID_PATTERN.fullmatch(gid) or reserved_id(gid):
+                result.problems.append(f"New group {name}: its IRI must be {config.base_iri}<identifier>.")
+                continue
+            path = config.root / group_home(module.path, gid)
         elif (s, RDF.type, SKOS.Concept) not in edited and (is_class(edited, s) or property_kind(edited, s)
                                                              or is_individual(config, edited, s)):
             target, why = home(config, edited, s)
@@ -289,7 +304,7 @@ def split(config: Config, edited: Graph | str, modules: list[str] | None = None,
                 continue
             path = config.root / targets[0].term_file(cid)
         else:
-            result.problems.append(f"{name} is neither a term, a class, a property, an individual nor a module, so it has no "
+            result.problems.append(f"{name} is neither a term, a group, a class, a property, an individual nor a module, so it has no "
                                    "file to go into. Remove it, or add it to a file by hand.")
             continue
         new_files.setdefault(path, []).append(s)

@@ -5,6 +5,7 @@
 // readiness.ai. checks.js runs it with the other checks, so the editor, `termloom guide --ai` and the
 // website show the same numbers.
 
+import { schemeIri } from "./modules.js";
 import { NS, iri } from "./turtle.js";
 import { graphIndex } from "./contrasts.js";
 import { nameKey } from "./duplicates.js";
@@ -225,7 +226,7 @@ export function aiReadiness(P, f, { provenance = [], issues = [] } = {}) {
     for (const mod of P.s.modules) {
       const m = modules[mod.id];
       if (!m.total) continue;
-      const scheme = P.s.baseIri + mod.id;
+      const scheme = schemeIri(P.s, mod);
       const text = g.objects(iri(scheme), NS.cmnsav + "usageNote").find((o) => isLit(o) && (o.lang || P.lang) === P.lang && o.v.trim());
       const why = !text ? "no guidance yet" : over.has(scheme) ? "the guidance is over its budget" : "";
       m.applicable++; applicable++;

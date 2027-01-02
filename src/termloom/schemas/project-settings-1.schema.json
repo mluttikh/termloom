@@ -150,10 +150,11 @@
     "module": {
       "type": "object",
       "description": "A module of the vocabulary.",
-      "required": ["id", "title", "path", "steward", "layout", "aim", "description"],
+      "required": ["id", "title", "iri", "path", "steward", "layout", "aim", "description"],
       "properties": {
         "id": {"type": "string", "description": "Its identifier, also of its concept scheme."},
         "title": {"type": "string", "description": "Its name."},
+        "iri": {"type": "string", "description": "Its web address: that of its concept scheme."},
         "path": {"type": "string", "description": "Its folder."},
         "steward": {"type": "string", "description": "Who approves its major changes: a user or team on GitHub."},
         "layout": {"type": "string", "description": "How its files are ordered: flat, or by the first letter."},

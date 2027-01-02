@@ -184,3 +184,10 @@ def test_a_new_project_has_its_day(tmp_path):
 
     init_project(tmp_path, "Acme", "https://acme.example.com/", "acme")
     assert load_config(tmp_path).created == date.today().isoformat()
+
+
+def test_an_unchanged_download_changes_nothing(project):
+    released(project)
+    config = load_config(project)
+    result = split(config, download(SiteViews(load_project(config)), "turtle"), dry_run=True)
+    assert not result.changed and not result.added and not result.problems and not result.left_out

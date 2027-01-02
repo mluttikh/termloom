@@ -3,6 +3,7 @@
 // text null to delete) for one commit, plus words for the person to check first. Nothing is saved here. What happens
 // to a term itself is a named edit (edits.js), made as its form does; what points to the term is updated here.
 
+import { schemeIri } from "./modules.js";
 import { NS, iri, lit, termKey } from "./turtle.js";
 import { closureOf } from "./model.js";
 import { Draft, Edits } from "./edits.js";
@@ -144,7 +145,7 @@ export function deprecatePlan(V, from, { into = "", status = "deprecated", reaso
         for (const up of ups) if (!has(triples, s.v, p.v, iri(up)) && !has(out, s.v, p.v, iri(up))) out.push([s, p, iri(up)]);
         const otherUp = triples.some(([x, q, y]) => x.v === s.v && q.v === SKOS("broader") && y.v !== from);
         if (!ups.length && !otherUp && V.terms.get(s.v)?.module) {
-          const scheme = iri(V.s.baseIri + V.terms.get(s.v).module);
+          const scheme = iri(schemeIri(V.s, V.terms.get(s.v).module));
           if (!has(triples, s.v, SKOS("topConceptOf"), scheme)) out.push([s, iri(SKOS("topConceptOf")), scheme]);
         }
         moved.push({ s: s.v, how: "broader" });

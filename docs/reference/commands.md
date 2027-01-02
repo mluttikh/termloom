@@ -514,19 +514,25 @@ Create a new vocabulary; in a terminal it asks what it needs.
 Makes a folder with the settings, the rules and the GitHub workflows of a new vocabulary. In a terminal it asks for the name and the web address. In a script, give --title and --base-iri.
 
 ```
-termloom init [--title TITLE] [--base-iri BASE_IRI] [--prefix PREFIX] [--repo REPO] \
-    [--description DESCRIPTION] [--foundation {bfo,cco,iof}] [--tool-spec TOOL_SPEC] [--force] \
-    [--host HOST] [--dry-run] [directory]
+termloom init [--from FILE] [--in-use | --drafts] [--language LANGUAGE] [--title TITLE] \
+    [--base-iri BASE_IRI] [--prefix PREFIX] [--repo REPO] [--description DESCRIPTION] \
+    [--foundation {bfo,cco,iof}] [--tool-spec TOOL_SPEC] [--force] [--host HOST] [--dry-run] \
+    [directory]
 ```
 
 ```bash
 termloom init
 termloom init acme --title "Acme vocabulary" --base-iri https://data.example.com/def/
+termloom init freight --from freight.ttl
 ```
 
 | Argument | Meaning |
 | --- | --- |
 | `directory` | Folder to create it in (default: the current folder; it asks when that isn't empty) |
+| `--from` `FILE` | A SKOS vocabulary to go on with (.ttl, .rdf, .nt or .jsonld): its terms keep their addresses. For one that somebody else looks after, use 'termloom external add' instead. |
+| `--in-use` | With --from: people use these terms already, so those with a definition are approved. |
+| `--drafts` | With --from: every term without a status is a draft. |
+| `--language` `LANGUAGE` | With --from: the language of names that don't say it, and the project's first, such as en. |
 | `--title` `TITLE` | The vocabulary's name. |
 | `--base-iri` `BASE_IRI` | Start of every term's identifier, e.g. https://data.example.com/def/. |
 | `--prefix` `PREFIX` | Short name for the base IRI, e.g. ex (default: made from the title) |

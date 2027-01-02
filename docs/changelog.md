@@ -16,11 +16,18 @@ when they do.
   then has a line to copy for a list of references. The downloads have these facts too, with the prefix, the day of the last release and the version before. A vocabulary
   without classes has them on its modules. See [Who made it, and how to cite it](guides/stewards/publishing.md#who-made-it-and-how-to-cite-it).
 
+- **Bring a vocabulary you have.** `termloom init --from freight.ttl` makes a project from a SKOS vocabulary that was made elsewhere. Every term keeps its address. It repairs the form, such as
+  spaces around a name or SKOS-XL names, and leaves the meaning to you, such as two preferred names or a loop. Then it writes the vocabulary out again and compares that with your file. The report,
+  `import-report.md`, lists everything that was kept, changed and left out. Classes and properties don't come in.
+- **A module can have its own address**, with `iri` in `ontology.yaml`, for a vocabulary whose address isn't the start of the identifiers and a name.
+
 ### Fixed
 
+- **A new group of terms made in Protégé** comes back with `termloom convert from`, into the module of most of its terms. Before, one new group stopped everything.
 - **The address of a version opens.** The downloads name each version by an address, such as `…/def/ontology/1.0.0`, but the website had no page there. It now leads to
   the release on GitHub.
-- **A download that comes back** with `termloom convert from` no longer puts the license, the sources and the version of the whole vocabulary in the files of the modules.
+- **A download that comes back** with `termloom convert from` no longer puts the license, the sources and the version of the whole vocabulary in the files of the modules,
+  nor what the website works out itself, such as `foaf:focus`. An unchanged download now changes nothing.
 - A date that doesn't exist in `ontology.yaml`, such as 2019-02-30, gave a Python error. termloom now says what is wrong.
 
 ## 0.26.0 (2027-01-02)

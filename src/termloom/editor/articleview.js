@@ -4,6 +4,7 @@
 // The text is plain Markdown; the preview is articles.js renderArticle, as on the website, so they can't differ.
 // What other screens show of articles is in articleparts.js.
 
+import { schemeIri } from "./modules.js";
 import { applyTool, articlePathFor, completeLink, completeSource, composeArticle, fieldsOf, insertBlock, insertSource, linkChoices, linkQuery, liveChoices, liveText, newArticleText,
   pictureExtension, pictureMarkdown, pictureTarget, relinkText, renameInDiagrams, showsPicture, sourceQuery, textDiff, TOOLS } from "./articleedit.js";
 import { curieOf, indexFrom, moduleArticlesFirst, namesToDefine, pageOf, PICTURE_LIMIT, PICTURE_WARN, resolveLink } from "./articleindex.js";
@@ -27,7 +28,7 @@ const VIEW_KEY = "termloom.editor.articleView";
 const GUIDE = "https://mluttikh.github.io/termloom/guides/stewards/articles/";
 const siteRoot = () => S.siteUrl || "../"; // for links to the published website
 const entityName = (key) => (V.terms.has(key) ? V.label(key) : O.items.has(key) ? O.name(key)
-  : ((S.modules || []).find((m) => S.baseIri + m.id === key) || {}).title || key);
+  : ((S.modules || []).find((m) => schemeIri(S, m) === key) || {}).title || key);
 
 /** Now, for `checked`: today's date, with the time when it was checked today already (`was`), so that it changes. */
 function checkedNow(was) {

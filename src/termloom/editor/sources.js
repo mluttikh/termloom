@@ -4,6 +4,7 @@
 // names it by its address or number belongs to it.
 // Pure, without the DOM, like articles.js.
 
+import { schemeIri } from "./modules.js";
 import { DEFINITION_TEXTS, nameOf, shortUrl, sourcesIn } from "./page.js";
 import { citation, sourceAt, sourceBase, sourceName, sourceRead, sourceUrl } from "./sourcefiles.js";
 import { NS, compareStrings } from "./turtle.js";
@@ -71,7 +72,7 @@ export function sourcesOf(V, O, index = null, credits = []) {
   const said = (s, property) => O.g.objects(s, property).filter((o) => o.t === "iri" || (o.t === "lit" && !o.dt && words(o.v)))
     .map((o) => (o.t === "iri" || WEB.test(o.v) ? { url: o.v.trim() } : { text: o.v, lang: o.lang || "" }));
   const shown = (s) => [QUOTED, SOURCE].flatMap((p) => sourcesIn(said(s, p), V.s.defaultLanguage, V.s.defaultLanguage).map((x) => ({ ...x, quoted: p === QUOTED })));
-  for (const m of V.s.modules || []) for (const x of shown({ t: "iri", v: V.s.baseIri + m.id })) add(x).modules.add(m.id);
+  for (const m of V.s.modules || []) for (const x of shown({ t: "iri", v: schemeIri(V.s, m) })) add(x).modules.add(m.id);
   for (const key of [...V.terms.keys(), ...V.groups.keys(), ...O.items.keys()]) {
     const s = { t: "iri", v: key };
     // a definition, note or example that is a thing of its own may have a source of its own (page.js entity)

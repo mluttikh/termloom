@@ -119,6 +119,7 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `modules[].id` | (required) | The module's identifier; also the last part of its scheme's IRI. |
+| `modules[].iri` | `base_iri` + the id | The module's own address (its `skos:ConceptScheme`). Only for a vocabulary that had another one before it came to termloom; `termloom init --from` fills it in. |
 | `modules[].title` | `the id` | The module's name, shown on the website. |
 | `modules[].path` | `vocab/<id>` | Folder with the module's term files. |
 | `modules[].steward` | `""` | GitHub user (`@name`) or team who looks after the module; feedback is assigned to them. |

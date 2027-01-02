@@ -20,6 +20,7 @@
 //   namesToDefine(index)                   names articles use that aren't in the vocabulary (unresolved [[links]],
 //                                          **bold** names in more than one article), for the steward's to-do list
 
+import { schemeIri } from "./modules.js";
 import { NS } from "./turtle.js";
 
 /** Front-matter keys termloom knows, in the order it writes them; any other key is kept as it was. */
@@ -254,7 +255,7 @@ export function kindOf(V, O, key) {
   if (V.terms.has(key)) return "term";
   if (O.items.has(key)) return O.items.get(key).kind === "individual" ? "individual" : O.items.get(key).kind === "class" ? "class" : "property";
   if (O.external && O.external.has(key)) return "external";
-  if ((V.s.modules || []).some((m) => V.s.baseIri + m.id === key)) return "module";
+  if ((V.s.modules || []).some((m) => schemeIri(V.s, m) === key)) return "module";
   return "";
 }
 
@@ -268,7 +269,7 @@ export function entityKey(V, O, text) {
   const curie = /^([A-Za-z][\w.-]*):(?!\/\/)(\S*)$/.exec(t);
   if (curie && (V.s.prefixes || {})[curie[1]] !== undefined && (found = hit(V.s.prefixes[curie[1]] + curie[2]))) return found;
   if (!/[\s:]/.test(t)) {
-    if ((found = hit(V.s.baseIri + t))) return found; // a term or a module by id
+    if ((found = hit(V.s.baseIri + t) || hit(schemeIri(V.s, t)))) return found; // a term or a module by id
     const item = names(V, O).itemIds.get(t);
     if (item) return hit(item);
   }
@@ -392,7 +393,7 @@ function tableOf(index, text) {
 
 /** The articles with those about a whole module first: the ones to read first. The rest stays in its order. */
 export function moduleArticlesFirst(V, list) {
-  const whole = new Set((V.s.modules || []).map((m) => V.s.baseIri + m.id));
+  const whole = new Set((V.s.modules || []).map((m) => schemeIri(V.s, m)));
   return [...list.filter((a) => whole.has(a.main)), ...list.filter((a) => !whole.has(a.main))];
 }
 
@@ -423,7 +424,7 @@ export function curieOf(V, key) {
 
 export function nameOf(V, O, key) {
   if (V.terms.has(key)) return V.label(key);
-  const m = (V.s.modules || []).find((x) => V.s.baseIri + x.id === key);
+  const m = (V.s.modules || []).find((x) => schemeIri(V.s, x) === key);
   if (m) return m.title || m.id;
   return O.name(key);
 }
@@ -446,7 +447,7 @@ export function indexFrom(list, { folder = "articles", assets = {}, former = {},
 export function moduleOfArticle(V, O, a) {
   const m = a.main && (V.terms.get(a.main) || O.items.get(a.main));
   if (m && m.module) return m.module;
-  const mod = (V.s.modules || []).find((x) => V.s.baseIri + x.id === a.main);
+  const mod = (V.s.modules || []).find((x) => schemeIri(V.s, x) === a.main);
   if (mod) return mod.id;
   const first = a.id.includes("/") ? a.id.split("/")[0] : "";
   return (V.s.modules || []).some((x) => x.id === first) ? first : "";

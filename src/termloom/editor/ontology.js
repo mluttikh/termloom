@@ -3,6 +3,7 @@
 // Mirrors src/termloom/model/ontology.py (identifiers, datatypes in words, describe, values), consistency.py
 // (classes that can never have members) and validate.py (_individual_checks).
 
+import { schemeIri } from "./modules.js";
 import { ADAPTED, differs, termDefinitions } from "./follow.js";
 import { NS, iri, lit, bnode, parse, termKey, compareStrings } from "./turtle.js";
 import { an, fieldOf, labelOf } from "./fields.js";
@@ -283,7 +284,7 @@ export class Ontology {
   describeItem(v, kind, path, broken) {
     const s = iri(v);
     const texts = (p) => this.g.objects(s, p).filter((o) => o.t === "lit");
-    const modules = this.g.objects(s, MODULE_LINK).map((o) => this.s.modules.find((m) => this.s.baseIri + m.id === o.v)).filter(Boolean);
+    const modules = this.g.objects(s, MODULE_LINK).map((o) => this.s.modules.find((m) => schemeIri(this.s, m) === o.v)).filter(Boolean);
     const folder = this.V.moduleOfPath(path);
     const definition = (texts(SKOS("definition")).find((o) => (o.lang || "") === this.s.defaultLanguage) || { v: "" }).v;
     const ns = kind === "individual" && this.indNs && v.startsWith(this.indNs) ? this.indNs : this.ns;
@@ -474,7 +475,7 @@ export class Ontology {
     const form = {
       iri: v, kind, typeIri, module: moduleId, home: moduleId, labelPredicate,
       // Whether the file says which module it belongs to; a file that doesn't is not changed to say so.
-      moduleLink: g.objects(s, MODULE_LINK).some((o) => o.v === this.s.baseIri + moduleId),
+      moduleLink: g.objects(s, MODULE_LINK).some((o) => o.v === schemeIri(this.s, moduleId)),
       labels, otherNames, definitions: texts(SKOS("definition"))[0], comments: texts(COMMENT)[0], quotedFrom: sources(SOURCE_LISTS.quotedFrom), sources: sources(SOURCE_LISTS.sources),
       status, deprecated: g.objects(s, DEPRECATED).some(isTrue), replacedBy: one(REPLACED_BY), term: one(CONCEPT_LINK),
       // A class says when its definition isn't that of its term (follow.js).
@@ -684,7 +685,7 @@ export class Ontology {
     if (form.status) add(STATUS, iri(this.s.statuses[form.status] || form.status));
     if (form.status === "deprecated" || form.deprecated) add(DEPRECATED, lit("true", "", BOOLEAN));
     if (form.replacedBy) add(REPLACED_BY, iri(form.replacedBy));
-    if (form.module && (form.isNew || form.moduleLink !== false || form.module !== form.home)) add(MODULE_LINK, iri(this.s.baseIri + form.module));
+    if (form.module && (form.isNew || form.moduleLink !== false || form.module !== form.home)) add(MODULE_LINK, iri(schemeIri(this.s, form.module)));
     if (form.term) add(CONCEPT_LINK, iri(form.term));
     if (isClass && form.term && form.ownDefinition) add(ADAPTED, iri(form.term));
     if (isClass) {

@@ -20,6 +20,7 @@
 //
 // `term`, and the `to` of links and moves, are IRIs; `field` is an id of fields.js. The files stay the record: a list of
 // edits says how to change them, and is never kept instead. Pure, without the DOM; Python runs it in V8 (forpython.js).
+import { schemeIri } from "./modules.js";
 import { NS, compareStrings } from "./turtle.js";
 import { LINK_KINDS, slugify, textsOf } from "./model.js";
 import { handle as expertHandle, iriOf as expertIri } from "./experts.js";
@@ -124,9 +125,10 @@ export class Edits {
 
   /** The module of a term whose file is in no module's folder: the one it says it is in. */
   moduleOf(term, triples) {
-    const found = triples.find(([s, p, o]) => s.v === term && p.v === NS.skos + "inScheme" && o.v.startsWith(this.V.s.baseIri));
+    const said = new Set(triples.filter(([s, p]) => s.v === term && p.v === NS.skos + "inScheme").map(([, , o]) => o.v));
+    const found = this.V.s.modules.find((m) => said.has(schemeIri(this.V.s, m)));
     if (!found) throw new EditError("The term's file isn't in the folder of a module.", false);
-    return found[2].v.slice(this.V.s.baseIri.length);
+    return found.id;
   }
 
   rename(form, edit, before) {

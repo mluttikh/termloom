@@ -11,12 +11,16 @@ of pull requests and `termloom check --only tidy --fix`.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from rdflib import Graph, Literal, URIRef
 from rdflib.collection import Collection
 from rdflib.namespace import RDF, SKOS
+from rdflib.term import Node
+
+from ..files.config import Config, Module
 
 GROUPS_DIR = "_groups"  # <module>/_groups/<id>.ttl: one group each
 
@@ -90,4 +94,14 @@ def group_home(module_path: str, gid: str) -> Path:
     return Path(module_path) / GROUPS_DIR / f"{gid}.ttl"
 
 
-__all__ = ["GROUPS_DIR", "Group", "group_home", "groups", "inferred_members", "is_group", "listed", "members", "read_group"]
+def module_of_group(config: Config, g: Graph, s) -> Module | None:
+    """The module of a group that has no folder yet: the one it says it is in, or else that of most of its terms."""
+    schemes: dict[Node, Module] = {URIRef(config.scheme_iri(m.id)): m for m in config.modules}
+    for o in sorted(g.objects(s, SKOS.inScheme), key=str):
+        if o in schemes:
+            return schemes[o]
+    found = Counter(o for x in members(g, s) for o in {*g.objects(x, SKOS.inScheme), *g.objects(x, SKOS.topConceptOf)} if o in schemes)
+    return schemes[min(found, key=lambda o: (-found[o], str(o)))] if found else None
+
+
+__all__ = ["GROUPS_DIR", "Group", "group_home", "groups", "inferred_members", "is_group", "listed", "members", "module_of_group", "read_group"]
