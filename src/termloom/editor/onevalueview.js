@@ -5,7 +5,8 @@ import { dataVerdict } from "./checking.js";
 import { oneValuePlan, termNamed } from "./onevalue.js";
 import { busy, closeButton, dialog, plural } from "./parts.js";
 import { commitAll, saveFirst } from "./saving.js";
-import { B, editor, guideFiles, isDirty, O, S, snapshotFiles, V, views } from "./state.js";
+import { heldBy } from "./released.js";
+import { B, dataUse, editor, guideFiles, isDirty, O, S, snapshotFiles, V, views } from "./state.js";
 import { nosText, readNos } from "./guideanswers.js";
 import { failed, h } from "./ui.js";
 import { picker, SOURCES } from "./widgets.js";
@@ -13,10 +14,13 @@ import { picker, SOURCES } from "./widgets.js";
 const few = (xs, n = 6) => `${xs.slice(0, n).join(", ")}${xs.length > n ? ` and ${xs.length - n} more` : ""}`;
 const nameOf = (x) => (V.terms.has(x) ? V.label(x) : O.items.has(x) ? O.name(x) : x);
 
-/** The individuals that others may use already: approved in the official version, or used by data. They stay, retired. */
+/** The individuals that others may use already: in a release, or used by data (when nobody can say what was released: approved
+ * in the official version). They stay, retired. */
 async function published(list) {
   const out = new Set();
   await Promise.all(list.map(async (v) => {
+    const held = heldBy(V, dataUse, v);
+    if (held !== "unknown") return held && out.add(v);
     const item = O.items.get(v), was = await B.original(item.path);
     if (dataVerdict(v, O.name(v)) || O.officialStatus(item, [...snapshotFiles.values(), ...(was ? [was.text] : [])])) out.add(v);
   }));
@@ -46,7 +50,7 @@ export async function askOneValue(pairs, after = () => {}) {
     const gone = plan.done.filter(([v]) => !keep.has(v)).map(([v]) => nameOf(v)), stubs = plan.done.filter(([v]) => keep.has(v)).map(([v]) => nameOf(v));
     summary.replaceChildren(...[h("ul", {},
       plan.problems.map((p) => h("li", { class: "error" }, p)),
-      gone.length ? h("li", {}, `${gone.length === 1 ? "The individual goes" : `${gone.length} individuals go`}: ${few(gone)}. ${gone.length === 1 ? "It was" : "They were"} never approved.`) : null,
+      gone.length ? h("li", {}, `${gone.length === 1 ? "The individual goes" : `${gone.length} individuals go`}: ${few(gone)}. ${gone.length === 1 ? "It was" : "They were"} never ${V.s.released ? "in a release" : "approved"}.`) : null,
       stubs.length ? h("li", {}, `${stubs.length === 1 ? "This individual stays" : `${stubs.length} individuals stay`} as an old identifier, replaced by the term, because others may use ${stubs.length === 1 ? "it" : "them"} already: ${few(stubs)}.`) : null,
       plan.moved.length ? h("li", {}, `Uses the term from now on: ${few(plan.moved.map(nameOf))}.`) : plan.done.length ? h("li", {}, `No class, rule or property uses ${plan.done.length === 1 ? "it" : "them"}, so nothing else changes.`) : null,
       plan.names.length ? h("li", {}, `Added as another name of the term: ${few(plan.names)}.`) : null,

@@ -4,11 +4,13 @@
 import { blobSha, ConflictError } from "./backends.js";
 import { reportChecks, statusChecks } from "./checking.js";
 import { beforeModel, changesBetween } from "./compare.js";
-import { renderTree, route, showChanges } from "./nav.js";
+import { answersText, isAnswersPath, sourceOf } from "./answers.js";
+import { go, renderTree, route, showChanges } from "./nav.js";
 import { DOCS, HELP } from "./parts.js";
-import { B, changed, editor, guideFiles, isDirty, O, parked, S, setGuideFile, setState, splitSave, V, views, what } from "./state.js";
+import { B, changed, dataUse, editor, guideFiles, isDirty, isViewPath, O, parked, S, setAnswers, setGuideFile, setState, splitSave, V, views, what } from "./state.js";
 import { isGuidePath } from "./guideanswers.js";
 import { $, failed, h, notice, toast } from "./ui.js";
+import { canUndo, forget, remember, remembered } from "./undo.js";
 
 const changedPaths = () => (B ? [...changed.keys()].filter((p) => p.endsWith(".ttl")).sort() : []);
 let beforeCache = null;
@@ -41,6 +43,7 @@ export async function refreshChanges() {
   if (!B) return;
   try {
     setState({ changed: new Map((await B.changes()).map((f) => [f.path, f.status])) });
+    forget(sessionStorage, (x) => x.files.some((f) => changed.has(f.path))); // what is a version in Git now isn't undone here
   } catch (e) {
     setState({ changed: new Map() });
   }
@@ -197,24 +200,46 @@ export function saveFirst() {
 
 // -- changes to many terms at once ----------------------------------------------------------------------
 
-/** Save the file changes of an action on many terms as one commit (one change to review), then show the
- * result. Closes the dialog. */
-export async function commitAll(changes, message, done) {
+/** The text of a project file that the editor keeps, as it is now, or null. */
+function textNow(p) {
+  if (isAnswersPath(p)) return answersText(dataUse.find((s) => s.name === sourceOf(p))?.answers || {});
+  return V.files.has(p) ? V.files.get(p).text : views.has(p) ? views.get(p) : guideFiles.has(p) ? guideFiles.get(p) : null;
+}
+
+/** Save many files in one commit, and show it: { path, text } each, text null to delete. What was done can be undone as a
+ * whole, from the message and from Your changes, unless this is an undo itself (`undoes`). `then`: the address to go to.
+ * Returns whether it was saved. */
+export async function commitAll(changes, message, done, { then = null, undoes = false } = {}) {
   const dlg = $("#ed-dialog");
   try {
-    const before = (p) => (V.files.has(p) ? V.files.get(p).text : views.has(p) ? views.get(p) : guideFiles.has(p) ? guideFiles.get(p) : null);
-    const withSha = await Promise.all(changes.map(async (c) => ({ ...c, sha: before(c.path) !== null ? await blobSha(before(c.path)) : null })));
-    await B.commit(withSha, message);
-    for (const c of withSha) if (views.has(c.path)) views.set(c.path, c.text); else if (isGuidePath(c.path)) setGuideFile(c.path, c.text); else V.setFile(c.path, c.text);
+    const withSha = await Promise.all(changes.map(async (c) => ({ ...c, before: textNow(c.path), sha: textNow(c.path) !== null ? await blobSha(textNow(c.path)) : null })));
+    withSha.sort((a, b) => Number(a.text !== null) - Number(b.text !== null)); // what goes first: pallet.ttl may become Pallet.ttl
+    const back = location.hash.slice(1);
+    await B.commit(withSha.map(({ path, text, sha }) => ({ path, text, sha })), message);
+    for (const c of withSha) if (isAnswersPath(c.path)) setAnswers(c.path, c.text); else if (views.has(c.path) || isViewPath(c.path)) c.text === null ? views.delete(c.path) : views.set(c.path, c.text); else if (isGuidePath(c.path)) setGuideFile(c.path, c.text); else V.setFile(c.path, c.text);
     dlg.close();
+    const action = { label: message, back, files: withSha.map(({ path, before, text }) => ({ path, before, after: text })) };
+    if (!undoes) remember(sessionStorage, action);
     await refreshChanges();
-    toast(done);
+    toast(done, undoes ? {} : { action: { label: "Undo", run: () => undoAction(action) } });
     reportChecks(withSha.map((c) => c.path));
-    route();
+    then === null ? route() : go(then);
     return true;
   } catch (e) {
     dlg.close();
     e instanceof ConflictError ? notice("Some of these files were changed elsewhere in the meantime. Reload the editor and try again.", true) : failed("Could not save", e);
     return false;
+  }
+}
+
+/** What was done to several files at once and isn't a version yet, the last first, each with whether it can be undone now. */
+export const actionsDone = () => remembered(sessionStorage).filter((x) => x.files.length > 1).map((x) => ({ action: x, ready: canUndo(x, textNow) })).reverse();
+
+/** Put every file of an action back as it was before it, in one commit. */
+export async function undoAction(action) {
+  if (isDirty()) return saveFirst();
+  if (!canUndo(action, textNow)) return notice("Some of its files have changed since. Undo those changes first, in Your changes.");
+  if (await commitAll(action.files.map((f) => ({ path: f.path, text: f.before })), `Undo: ${action.label}`, `Undone: ${action.label}.`, { then: action.back, undoes: true })) {
+    forget(sessionStorage, (x) => x !== action);
   }
 }

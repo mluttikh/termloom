@@ -367,6 +367,16 @@ def text_at_revision(config: Config, rev: str | None, path: str) -> str:
         return ""
 
 
+def address_before(config: Config) -> str:
+    """The web address of the identifiers in Git's last version, when it is another one now; else ""."""
+    try:
+        text = text_at_revision(config, "HEAD", "ontology.yaml")
+    except (RuntimeError, OSError):  # no Git here
+        return ""
+    m = re.search(r"(?m)^base_iri:\s*[\"']?([^\s\"'#]+[/#])", text)
+    return m[1] if m and m[1] != config.base_iri else ""
+
+
 def config_at_revision(config: Config, rev: str) -> Config:
     """The project's settings as they were at a Git revision; `config` when it had none yet (a new project)."""
     from .config import CONFIG_FILE, load_config

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .. import __version__
 from ..files.config import ConfigError, find_root, not_utf8
-from .commands import assistants, checks, lookup, project, reviews, terms, website
+from .commands import assistants, checks, lookup, project, refactor, reviews, terms, website
 from .conduct import FINE, WRONG, Command, Stop, Usage, code_of, equip, failed, read, run
 
 #: Every command, as `termloom --help` and the documentation group them.
@@ -18,7 +18,7 @@ COMMANDS = {
     "Share": [checks.options_diff, reviews.options_propose, website.options_build, website.options_serve, website.options_release],
     "Project": [project.options_init, project.options_doctor, project.options_upgrade, project.options_completion],
     "More": [terms.options_sheet, terms.options_external, terms.options_source, terms.options_data, website.options_convert,
-             reviews.options_github, assistants.options_ai, reviews.options_ci],
+             reviews.options_github, refactor.options_refactor, assistants.options_ai, reviews.options_ci],
 }
 EXAMPLES = """  termloom edit                                          open the editor in your browser
   termloom add term "Euro pallet" --broader Pallet       add a term

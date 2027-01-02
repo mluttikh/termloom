@@ -4,7 +4,7 @@
 import { classesOfValue, isUnder, termsUnder, under, valueIndex } from "./values.js";
 import { differs } from "./follow.js";
 import { ConflictError } from "./backends.js";
-import { askRename } from "./bulkview.js";
+import { later } from "./termactions.js";
 import { dataVerdict } from "./checking.js";
 import { chips } from "./chips.js";
 import { consequences } from "./consequences.js";
@@ -489,7 +489,7 @@ export function renderItemForm() {
         form.isNew ? null : moreMenu([
           isClass ? { label: "Add a narrower class", run: () => go(`newclass=${form.module}&under=${encodeURIComponent(editor.id)}`) } : null,
           isClass ? { label: "Add a property", run: () => go(`newproperty=${form.module}&domain=${encodeURIComponent(editor.id)}`) } : null,
-          ["deprecated", "withdrawn"].includes(O.items.get(form.iri)?.status) ? null : { label: "Change identifier…", run: askRename },
+          ["deprecated", "withdrawn"].includes(O.items.get(form.iri)?.status) ? null : { label: "Change identifier…", run: later("askRename") },
           isIndividual && !["deprecated", "withdrawn"].includes(form.status) ? { label: "Use a term instead…",
             run: () => askOneValue([[form.iri, termFor(V, O, form.iri)]], (plan) => go(pageHash(plan.done[0][1]))) } : null,
           { label: "Copy link", run: copyLink }, ...aboutActions(form.iri, url),
@@ -650,7 +650,7 @@ async function askDeleteItem() {
   }
   if (!verdict.ok) {
     dlg.replaceChildren(h("h2", {}, `"${name}" can't be deleted`), h("p", {}, verdict.reason),
-      h("p", { class: "small muted" }, "Only classes and properties that were never approved, and that nothing else and no data refers to, can be deleted."),
+      h("p", { class: "small muted" }, `Only classes and properties that were never ${S.released ? "in a release" : "approved"}, and that nothing else and no data refers to, can be deleted.`),
       h("div", { class: "ed-actions" }, close("Close")));
   } else {
     const del = h("button", { class: "ed-btn primary danger", type: "button", onclick: async () => {
@@ -671,6 +671,7 @@ async function askDeleteItem() {
       }
     } }, "Delete");
     dlg.replaceChildren(h("h2", {}, `Delete "${name}"?`),
+      original && item.status !== "draft" && S.released ? h("p", {}, `It is ${item.status || "published"}, but it was never in a release, so it can go without a trace.`) : "",
       h("p", {}, !original ? "It is new in your changes, so this removes it completely."
         : B.kind === "github" ? "It is removed in your changes. Until they are accepted, Undo in Your changes brings it back."
         : "Its file is removed from your project folder. Until you commit, Undo in Your changes brings it back."),

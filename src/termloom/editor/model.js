@@ -3,6 +3,7 @@
 // one term per file, only skos:broader stored, skos:topConceptOf when a term has no broader term,
 // status as an ADMS status, owl:deprecated true for deprecated terms.
 
+import { heldBy } from "./released.js";
 import { schemeIri } from "./modules.js";
 import { NS, iri, lit, parse, serialize, prefixesFor, termKey, compareStrings } from "./turtle.js";
 import { Graph, Lookup } from "./store.js";
@@ -871,10 +872,12 @@ export class Vocabulary {
   }
 
   /** Can term `t` be deleted? `officialTexts` are files of the official version (the term may be in any
-   * of them, or in none if it is new). Only terms that were never approved, and that no other term refers
-   * to, can be; others are deprecated instead. */
+   * of them, or in none if it is new). Only terms that were never in a release, and that no other term refers
+   * to, can be; others are deprecated instead. When nobody can say what was released: those never approved. */
   deletable(t, officialTexts) {
-    for (const text of officialTexts) {
+    const held = heldBy(this, [], t.iri);
+    if (held === "release") return { ok: false, reason: `"${this.label(t.iri)}" is in a release, and others may already use it. Deprecate it instead.` };
+    for (const text of held ? officialTexts : []) {
       if (!text.includes(t.id)) continue;
       let triples;
       try { triples = parse(text).triples; } catch (e) { continue; }

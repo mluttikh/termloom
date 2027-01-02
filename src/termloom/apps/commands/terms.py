@@ -387,10 +387,16 @@ def cmd_new_from_pattern(args) -> int:
     return 0
 
 
+_STAYS = "The old identifier stays, deprecated and replaced by the new one, so links and data that use it learn where it went"
+WHY_IT_STAYS = {"": f"{_STAYS}.", "release": f"{_STAYS}: it was in a release.", "data": f"{_STAYS}: a data source uses it.",
+                "files": f"{_STAYS}: some files still use it.", "unknown": f"{_STAYS}: nobody can say here whether it was in a release."}
+
+
 def options_rename(sub) -> None:
     s = sub.add_parser("rename", help="change the identifier (IRI) of a term, class, property or individual")
     s.add_argument("old", help="what to rename: its identifier, prefix:name or IRI")
     s.add_argument("new", help="the new identifier (or prefix:name in the same namespace)")
+    s.add_argument("--signpost", action="store_true", help="keep the old identifier as a deprecated entry that points to the new one, also when it was never in a release")
     s.add_argument("--dry-run", action="store_true", help="only show what would change")
     s.set_defaults(func=cmd_rename)
 
@@ -399,10 +405,10 @@ def cmd_rename(args) -> int:
     from ...changes.rename import rename, write
 
     cfg = config_of(args)
-    result = rename(cfg, args.old, args.new)
+    result = rename(cfg, args.old, args.new, signpost=args.signpost)
     if result.problems:
         raise Stop("\n".join(result.problems))
-    tell(args, old=result.old, new=result.new, kept=[k["path"] for k in result.kept])
+    tell(args, old=result.old, new=result.new, signpost=result.signpost, why=result.held, kept=[k["path"] for k in result.kept])
     short = cfg.all_prefixes()
 
     def curie(v: str) -> str:
@@ -411,8 +417,8 @@ def cmd_rename(args) -> int:
 
     print(f"{result.name}: {curie(result.old)} becomes {curie(result.new)}.")
     for path in sorted(result.changes):
-        what = ("new file" if path in result.created else "the old identifier: deprecated, renamed" if path == result.home
-                else "now uses the new identifier")
+        what = ("goes" if result.changes[path] is None else "new file" if path in result.created
+                else "the old identifier: deprecated, renamed" if path == result.home and result.signpost else "now uses the new identifier")
         print(f"  {path}  ({what})")
     for k in result.kept:
         print(f"  ! {k['path']} still uses the old identifier and can't be changed here", file=sys.stderr)
@@ -420,8 +426,10 @@ def cmd_rename(args) -> int:
         print(f"Would change {len(result.changes)} files (nothing written: --dry-run).")
         return 0
     write(cfg, result)
-    print("Run 'termloom check', then commit on a branch and open a pull request. The old identifier stays, "
-          "deprecated and replaced by the new one, so links and data that use it learn where it went.")
+    print("Run 'termloom check', then commit on a branch and open a pull request. "
+          + WHY_IT_STAYS.get(result.held, WHY_IT_STAYS[""]) if result.signpost
+          else "Run 'termloom check', then commit on a branch and open a pull request. The old identifier is gone: it was never in a release, "
+               "and no data uses it.")
     return 0
 
 

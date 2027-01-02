@@ -164,3 +164,18 @@ def contributors(changes: list[Change]) -> list[str]:
         for name in {c.author, *c.co_authors} - {""}:
             count[name] = count.get(name, 0) + 1
     return sorted(count, key=lambda n: (-count[n], n.lower()))
+
+
+def rename_case(root: Path, gone: list[str], written: list[str]) -> None:
+    """Tell Git about files whose names changed only in upper/lower case: pallet.ttl (`gone`) is Pallet.ttl now (`written`).
+    On Windows and macOS Git doesn't see that by itself, and would commit the old name. Paths are relative to `root`."""
+    new = {p.lower(): p for p in written}
+    for old in gone:
+        now = new.get(old.lower())
+        if not now or _git(root, "ls-files", "--", old) in (None, ""):
+            continue
+        _git(root, "rm", "--cached", "--force", "--quiet", "--", old)
+        if _git(root, "cat-file", "-e", f"HEAD:./{now}") is None:
+            _git(root, "add", "--intent-to-add", "--", now)
+        else:  # put back: as in the last commit
+            _git(root, "reset", "--quiet", "--", now)

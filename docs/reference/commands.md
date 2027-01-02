@@ -36,7 +36,7 @@ When a command ends, it gives a number that says how it went, the exit code:
 
 **Project:** [`init`](#init), [`doctor`](#doctor), [`upgrade`](#upgrade), [`completion`](#completion)
 
-**More:** [`sheet`](#sheet), [`external`](#external), [`source`](#source), [`data`](#data), [`convert`](#convert), [`github`](#github), [`ai`](#ai), [`ci`](#ci)
+**More:** [`sheet`](#sheet), [`external`](#external), [`source`](#source), [`data`](#data), [`convert`](#convert), [`github`](#github), [`refactor`](#refactor), [`ai`](#ai), [`ci`](#ci)
 
 ## edit
 
@@ -316,7 +316,7 @@ termloom set shipping --layout by-letter
 Change the identifier (IRI) of a term, class, property or individual.
 
 ```
-termloom rename [--dry-run] old new
+termloom rename [--signpost] [--dry-run] old new
 ```
 
 ```bash
@@ -327,6 +327,7 @@ termloom rename pallet load-pallet --dry-run
 | --- | --- |
 | `old` | What to rename: its identifier, prefix:name or IRI. |
 | `new` | The new identifier (or prefix:name in the same namespace) |
+| `--signpost` | Keep the old identifier as a deprecated entry that points to the new one, also when it was never in a release. |
 | `--dry-run` | Only show what would change. |
 
 ## check
@@ -971,6 +972,31 @@ termloom github waiting --escalate --dry-run
 | `--format` `FORMAT` | Text for people, markdown for a workflow's summary. One of: `text`, `markdown`. Default: `text`. |
 | `--escalate` | Comment on what waited too long, once per step (needs GITHUB_TOKEN with issues and pull requests: write) |
 | `--today` `TODAY` | Count up to this date instead of today (YYYY-MM-DD) |
+| `--dry-run` | Only show what would change. |
+
+## refactor
+
+Change how the vocabulary is put together: its web address.
+
+### refactor address
+
+Change the web address that every identifier starts with.
+
+Changes base_iri in ontology.yaml and the address in every file of the project: terms, rules, example data, queries, saved views and articles. Only before the first release: after it, others may use the identifiers, and the old address should send people on to the new one.
+
+```
+termloom refactor address [--prefix PREFIX] [--dry-run] address
+```
+
+```bash
+termloom refactor address https://w3id.org/acme/def/ --dry-run
+termloom refactor address https://w3id.org/acme/def/ --prefix acme
+```
+
+| Argument | Meaning |
+| --- | --- |
+| `address` | The new address, such as https://w3id.org/acme/def/. |
+| `--prefix` `PREFIX` | Also another short name for it, such as acme in acme:pallet. Default: ``. |
 | `--dry-run` | Only show what would change. |
 
 ## ai

@@ -2,7 +2,7 @@
 title: __TITLE_YAML__
 description: __DESCRIPTION_YAML__
 
-# Every term's identifier is base_iri + id. Choose these once; never change them later.
+# Every term's identifier is base_iri + id. The first release makes them permanent; until then, 'termloom refactor address' changes them in every file.
 base_iri: __BASE_IRI__
 prefix: __PREFIX_YAML__
 

@@ -11,10 +11,11 @@ Every project has one `ontology.yaml` in its root folder. Unknown keys are ignor
 | --- | --- | --- |
 | `title` | (required) | The vocabulary's name, shown on the website and in issues. |
 | `description` | `""` | One or two sentences about the vocabulary, shown on the website's home page. |
-| `base_iri` | (required) | Start of every term's identifier: a term's IRI is `base_iri` + its id. Must end with `/` or `#`. Choose it once; changing it later changes every identifier. Under `site.url`, the identifiers [open in a browser](../guides/stewards/publishing.md#identifiers-that-open). |
+| `base_iri` | (required) | Start of every term's identifier: a term's IRI is `base_iri` + its id. Must end with `/` or `#`. It can change until the first release, with `termloom refactor address`: that changes every file that says it. Under `site.url`, the identifiers [open in a browser](../guides/stewards/publishing.md#identifiers-that-open). |
 | `prefix` | (required) | Short name for `base_iri` in Turtle files and messages, such as `acme` in `acme:pallet`. |
 | `version` | `""` | The version of the last release, such as `1.2.0`. `termloom release prepare` sets it; it is published as `owl:versionInfo`. See [Releases](../guides/engineers/releases.md). |
 | `created` | `""` | When the vocabulary was first made: a day, a month or a year, as in `2019-03-01`, `2019-03` or `2019`. A new project has the day it was made. |
+| `published_before` | `false` | Whether others could use the vocabulary before it came into termloom. Then every identifier is permanent from the start, and not from the first release here: one that changes leaves a signpost. `termloom init --from` sets it. |
 | `languages` | `[en]` | Languages of names and definitions. The first is the default; the others are translations. |
 | `prefixes` | `{}` | Extra prefixes for links to other vocabularies, such as `wd: http://www.wikidata.org/entity/`. |
 | `shapes` | `[shapes]` | Folders with SHACL rules that every term must satisfy. The editor's form follows those about how many of a field a term has: see Rules for terms. |
@@ -202,7 +203,7 @@ The demo project's file:
 title: Acme Logistics Vocabulary
 description: Shared terms for shipping and warehousing at Acme Logistics, a fictional company used to demonstrate termloom.
 
-# Every term's identifier is base_iri + id. Choose these once; never change them later.
+# Every term's identifier is base_iri + id. The first release makes them permanent; until then, 'termloom refactor address' changes them in every file.
 base_iri: https://example.org/acme/def/
 prefix: acme
 

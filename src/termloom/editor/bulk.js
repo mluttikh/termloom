@@ -8,6 +8,7 @@ import { NS, iri, lit, termKey } from "./turtle.js";
 import { closureOf } from "./model.js";
 import { Draft, Edits } from "./edits.js";
 import { replaceMember } from "./groups.js";
+import { heldBy } from "./released.js";
 
 const SKOS = (n) => NS.skos + n;
 const STATUS = NS.adms + "status";
@@ -43,8 +44,9 @@ const names = (triples, s, p) => triples.filter(([x, q, o]) => x.v === s && q.v 
 
 /** Merge term `from` into term `into`: `from` becomes deprecated and replaced by `into`; its names become
  * other names of `into`; whatever pointed to `from` (narrower terms, related terms, classes) now points to
- * `into`. Returns { changes, moved: [subjects that now point to `into`], names: [names added], problems }. */
-export function mergePlan(V, from, into) {
+ * `into`. When nothing holds `from` (released.js) it goes altogether, unless `signpost` asks to keep it. Returns { changes,
+ * moved: [subjects that now point to `into`], names: [names added], signpost: whether `from` stays, held: why it has to, problems }. */
+export function mergePlan(V, from, into, { signpost = false, data = [] } = {}) {
   const problems = [];
   const a = V.terms.get(from);
   const b = V.terms.get(into);
@@ -69,8 +71,13 @@ export function mergePlan(V, from, into) {
       if (made && field === "otherName") added.push(text);
     }
   }
-  edits.apply({ edit: "setStatus", term: from, to: "deprecated" });
-  edits.apply({ edit: "setList", term: from, field: "replacement", to: [into] });
+  const stuck = [...V.files].some(([path, f]) => (!writable(V, path) || f.error) && f.triples.some(([s, , o]) => o.v === from && s.v !== from));
+  const held = heldBy(V, data, from) || (stuck ? "files" : "");
+  const stays = !!held || signpost;
+  if (stays) {
+    edits.apply({ edit: "setStatus", term: from, to: "deprecated" });
+    edits.apply({ edit: "setList", term: from, field: "replacement", to: [into] });
+  }
 
   // Everything else that pointed to `from` points to `into`; a statement that would point `into` to itself goes.
   // Its groups have `into` in its place.
@@ -90,7 +97,11 @@ export function mergePlan(V, from, into) {
     }
     d.set(path, out);
   }
-  return { changes: d.changes(), moved, names: added, groups: groups.held, problems };
+  if (!stays) {
+    const mine = new Set(closureOf(d.get(a.path), iri(from)));
+    d.set(a.path, d.get(a.path).filter((t) => !mine.has(t)));
+  }
+  return { changes: d.changes(), moved, names: added, groups: groups.held, signpost: stays, held, problems };
 }
 
 /**
@@ -267,14 +278,15 @@ const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 /**
  * Give term, class, property or individual `from` the identifier `newId`. Everything about it moves to the
  * new IRI and its new file, and what pointed to it (in the files the editor may change) points to the new
- * IRI. The old IRI stays, in its file, as a tombstone: its type, names, definition and module, deprecated, replaced by
- * the new IRI, with a history note "Renamed on <today>: …", so data, links and other ontologies that still
- * use it learn the new one. Returns { changes, to, path (its new file), home (its old file, the tombstone's),
- * moved: [subjects updated], kept: [{ s, p, path }], problems }.
+ * IRI. When something holds the old IRI (released.js), or `signpost` asks for it, it stays in its file as a tombstone: its
+ * type, names, definition and module, deprecated, replaced by the new IRI, with a history note "Renamed on <today>: …",
+ * so data, links and other ontologies that still use it learn the new one. Otherwise it goes without a trace. Returns
+ * { changes, to, path (its new file), home (its old file, the tombstone's), moved: [subjects updated],
+ * kept: [{ s, p, path }], signpost: whether the old IRI stays, held: why it has to, problems }.
  */
-export function renamePlan(V, O, from, newId, { today = "" } = {}) {
+export function renamePlan(V, O, from, newId, { today = "", signpost = false, data = [] } = {}) {
   const problems = [];
-  const none = (extra = []) => ({ changes: [], to: "", path: "", home: "", moved: [], kept: [], problems: [...problems, ...extra] });
+  const none = (extra = []) => ({ changes: [], to: "", path: "", home: "", moved: [], kept: [], signpost: false, held: "", problems: [...problems, ...extra] });
   const term = V.terms.get(from);
   const item = term ? null : O && O.items.get(from);
   if (!term && !item) return none(["There is no such term, class, property or individual."]);
@@ -284,8 +296,20 @@ export function renamePlan(V, O, from, newId, { today = "" } = {}) {
   const what = term ? "term" : item.kind === "class" ? "class" : item.kind === "individual" ? "individual" : "property";
   if (!id) return none();
   if (id === (term || item).id) return none(["That is its identifier already."]);
-  if (id.toLowerCase() === (term || item).id.toLowerCase()) {
-    return none(["Only upper/lower case would change: on Windows and macOS the old and the new file would be the same file. Choose another identifier."]);
+  // What may not be changed here still says the old IRI afterwards, so that has to stay.
+  const shapes = (V.s.shapes && V.s.shapes.dirs) || ["shapes"];
+  const rules = (p) => p.endsWith(".ttl") && shapes.some((x) => p.startsWith(x + "/")); // SHACL rules use it too
+  const uses = (t) => t.some((x) => x.t === "iri" && x.v === from);
+  const kept = [];
+  for (const [p, f] of V.files) {
+    if (p === home || (!f.error && (writable(V, p) || rules(p)))) continue;
+    for (const [s, q] of f.triples.filter(uses)) kept.push({ s: s.v, p: q.v, path: p });
+  }
+  const held = heldBy(V, data, from) || (kept.length ? "files" : "");
+  const stays = !!held || signpost;
+  const caseOnly = id.toLowerCase() === (term || item).id.toLowerCase();
+  if (caseOnly && stays) {
+    return none(["Only upper/lower case would change, and the old identifier has to stay beside the new one: on Windows and macOS their files would be the same file. Choose another identifier."]);
   }
   if (id.startsWith("_")) problems.push("The identifier can't start with an underscore: names starting with _ are reserved for module files.");
   else if (!ID_RE.test(id)) problems.push("The identifier may only contain letters, digits, dashes, dots and underscores.");
@@ -295,17 +319,17 @@ export function renamePlan(V, O, from, newId, { today = "" } = {}) {
   const to = term ? V.s.baseIri + id : O.iriFor(item.kind, id);
   const path = term ? V.pathFor(module, id) : O.pathFor(module, id, item.kind);
   if (term) {
-    const clash = [...V.termIds.get(id.toLowerCase())].map((v) => V.terms.get(v))[0];
+    const clash = [...V.termIds.get(id.toLowerCase())].filter((v) => v !== from).map((v) => V.terms.get(v))[0];
     if (clash) problems.push(clash.id === id ? `There is already a term with the identifier "${id}".`
       : `There is already a term "${clash.id}" (${V.label(clash.iri)}). Identifiers that differ only in upper/lower case are not allowed.`);
     if (V.s.modules.some((m) => m.id === id)) problems.push(`There is a module with the identifier "${id}": the term's web address would be the same.`);
   } else {
     const group = (i) => (i.kind === "individual") === (item.kind === "individual");
-    const clash = [...O.itemIds.get(id.toLowerCase())].map((v) => O.items.get(v)).filter(group)[0];
+    const clash = [...O.itemIds.get(id.toLowerCase())].filter((v) => v !== from).map((v) => O.items.get(v)).filter(group)[0];
     if (clash) problems.push(clash.id === id ? `There is already ${item.kind === "individual" ? "an individual" : "a class or property"} with the identifier "${id}".`
       : `There is already "${clash.id}" (${O.name(clash.iri)}); identifiers that differ only in upper/lower case are not allowed.`);
   }
-  if (!problems.length && V.lowerPaths.get(path.toLowerCase()).size) problems.push(`The file ${path} already exists.`);
+  if (!problems.length && [...V.lowerPaths.get(path.toLowerCase())].some((p) => !(caseOnly && p === home))) problems.push(`The file ${path} already exists.`);
   if (!problems.length && [...V.files.values()].some((f) => f.triples.some(([s]) => s.v === to))) problems.push(`Something is already described as ${to}.`);
   if (problems.length) return none();
 
@@ -324,24 +348,18 @@ export function renamePlan(V, O, from, newId, { today = "" } = {}) {
   stub.push([iri(from), iri(STATUS), iri(V.s.statuses.deprecated)], [iri(from), iri(DEPRECATED), YES],
     [iri(from), iri(REPLACED_BY), iri(to)],
     [iri(from), iri(SKOS("historyNote")), lit(`Renamed${today ? ` on ${today}` : ""}: the identifier is now ${id}.`, lang)]);
-  d.set(home, [...old.filter((t) => !keys.has(t)).map(swapAll), ...stub]);
+  d.set(home, [...old.filter((t) => !keys.has(t)).map(swapAll), ...(stays ? stub : [])]);
   d.set(path, mine.map(swapAll), V.files.get(home).prefixes);
 
-  const moved = [], kept = [];
-  const shapes = (V.s.shapes && V.s.shapes.dirs) || ["shapes"];
-  const rules = (p) => p.endsWith(".ttl") && shapes.some((x) => p.startsWith(x + "/")); // SHACL rules use it too
+  const moved = [];
   for (const [p, f] of V.files) {
-    if (p === home || !f.triples.some((t) => t.some((x) => x.t === "iri" && x.v === from))) continue;
-    if ((!writable(V, p) && !rules(p)) || f.error) {
-      for (const [s, q] of f.triples.filter((t) => t.some((x) => x.t === "iri" && x.v === from))) kept.push({ s: s.v, p: q.v, path: p });
-      continue;
-    }
+    if (p === home || (!writable(V, p) && !rules(p)) || f.error || !f.triples.some(uses)) continue;
     const triples = d.get(p).map(swapAll);
     const named = [...new Set(f.triples.filter(([s]) => s.t === "iri").map(([s]) => s.v))];
-    for (const [s] of f.triples.filter((t) => t.some((x) => x.t === "iri" && x.v === from))) {
+    for (const [s] of f.triples.filter(uses)) {
       for (const v of s.t === "iri" ? [s.v] : named) if (!moved.includes(v)) moved.push(v); // a rule (blank node): the file's own
     }
     d.set(p, triples);
   }
-  return { changes: d.changes(), to, path, home, moved, kept, problems };
+  return { changes: d.changes(), to, path, home, moved, kept, signpost: stays, held, problems };
 }

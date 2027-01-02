@@ -69,6 +69,8 @@ ABOUT = {
     "github owners": _(WRITES, "termloom github owners", "termloom github owners --check"),
     "github reviews": _(GITHUB, "termloom github reviews list", "termloom github reviews sync"),
     "github waiting": _(GITHUB, "termloom github waiting", "termloom github waiting --escalate --dry-run"),
+    "refactor address": _(WRITES, "termloom refactor address https://w3id.org/acme/def/ --dry-run", "termloom refactor address https://w3id.org/acme/def/ --prefix acme",
+                          previews=True),
     "ai serve": _(SERVES, "claude mcp add termloom -- termloom -C /path/to/vocabulary ai serve"),
     "ai suggest": _(GITHUB, "termloom ai suggest definition Pallet", "termloom ai suggest terms --module shipping --from report.md"),
     "ai gaps": _(READS, "termloom ai gaps --days 7"),

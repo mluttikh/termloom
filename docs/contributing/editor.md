@@ -23,12 +23,14 @@ now; only `setState({ editor: null })` changes which one it is. What several scr
 | `nav.js` | The address of each page, and going there (`go`). `route()` draws the page again, `renderTree()` the sidebar |
 | `parts.js` | The dialog, menus, help links, the sections of a form |
 | `prefs.js` | Each person's choices: density, pictures |
-| `saving.js` | The save state of the open form, your changes compared with the official version |
+| `saving.js` | The save state of the open form, your changes compared with the official version, saving many files at once |
+| `undo.js` | What was done to several files at once, to undo it as a whole |
+| `released.js` | Whether an identifier has to stay: it was in a release, or data uses it |
 | `checking.js` | Running the checks, and what they found |
 | `formview.js` | What the forms of a term and a class share: whether they changed, their problems, the preview while typing |
 | `widgets.js`, `chips.js` | The controls of a form: a picker, a list of texts, a chip for each value |
 | `inspectorview.js` | The panel beside a form: its page and file while typing, checks, feedback, proposals, history |
-| `bulkview.js` | The actions on a term: merge, deprecate, move, change the identifier, delete |
+| `termactions.js`, `bulkview.js` | The actions on a term, for its menus; and their dialogs, which load when first used: merge, deprecate, move, change the identifier, delete |
 | `treeview.js` | The sidebar |
 
 Nothing imports `app.js`: it is the page's script, and importing it would start a second editor. It tells `nav.js` what to
@@ -43,7 +45,7 @@ Most screens load when they are first opened: `load("ontology")` in `loading.js`
 else in the editor uses `import()`. So do Markdown and formulas for articles (`articles.js`; what an article is called and
 links to is in `articleindex.js`), and the spreadsheet files. Once the first screen is there, the editor loads the other
 screens too, one at a time, so they open at once. `editor_site.py` puts the files of the first screen in the page, so
-that the browser asks for them together. `tests/test_editor_loading.py` keeps them under 340 KB compressed: when it fails,
+that the browser asks for them together. `tests/test_editor_loading.py` keeps them under 350 KB compressed: when it fails,
 look first for an import at the top of a file that could be a `load()`.
 
 ## Types in the editor's JavaScript

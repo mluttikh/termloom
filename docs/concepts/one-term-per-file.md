@@ -22,10 +22,12 @@ The cost: many files, and tools such as Protégé expect one. `termloom convert 
 see [Work in Protégé](../guides/engineers/protege.md). The website offers the whole vocabulary as one
 download.
 
-## Identifiers never change
+## Identifiers are permanent from the first release
 
 A term's identifier is the project's `base_iri` plus its id: `https://data.example.com/def/green-bean`.
-Others link to it, so it stays the same even when the term is renamed; the old name becomes another name of it.
+Others link to it, so from the first release on it stays the same, even when the term is renamed; the old name becomes another name of it.
+Before the first release nobody else uses it, so until then [an identifier](../guides/editor/retire-a-term.md#change-an-identifier) and
+[the address they all start with](../guides/stewards/publishing.md#change-the-web-address) can change without leaving anything behind.
 The file name is the id, so renaming a term doesn't move its file.
 
 Ids that differ only in upper and lower case (`Pallet` and `pallet`) are refused: on Windows and macOS

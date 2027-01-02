@@ -165,7 +165,7 @@ must exist; ranges must fit the kind of property; subclass links can't form a lo
 
 ## Choose the web address once
 
-Class identifiers begin with `ontology.iri`, by default the `base_iri` with `ontology/` after it. Choose it before you publish: like term identifiers, they are permanent.
+Class identifiers begin with `ontology.iri`, by default the `base_iri` with `ontology/` after it. Choose it before the first release: like term identifiers, they are permanent from then on.
 The prefix, the title and the imports are [settings](../../reference/settings.md) too.
 
 ## Who looks after what

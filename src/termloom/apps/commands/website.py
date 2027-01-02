@@ -10,6 +10,7 @@ import webbrowser
 from pathlib import Path
 
 from ...files.config import CACHE_DIR, CONFIG_FILE
+from ...files.released import tag_name
 from . import Stop, config_of, group, tell
 
 
@@ -320,7 +321,7 @@ def cmd_release(args) -> int:
     project = load_project(cfg)
     if project.errors:
         raise Stop("Some files can't be read; run 'termloom check'.")
-    tag = release.tag_name(cfg, cfg.version)
+    tag = tag_name(cfg, cfg.version)
     out = Path(args.out).resolve() if args.out else cfg.root / "dist" / "release"
     if args.dry_run:
         tell(args, tag=tag, folder=str(out))

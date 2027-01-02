@@ -205,6 +205,24 @@ class LocalEditor:
         update_codeowners(self.cfg)
         return {"id": module.id, "path": module.path}
 
+    def address(self, data: dict) -> dict:
+        """Another web address for the vocabulary (changes/address.py): what it changes, and with `write` also done. Then the page has to
+        be loaded again."""
+        from ..changes.address import AddressError, change_address, write
+        from ..files.config import load_config
+
+        with self._saving:
+            try:
+                found = change_address(self.cfg, str(data["address"]), str(data.get("prefix") or ""))
+                if data.get("write") is True:
+                    write(self.cfg, found)
+                    self.cfg = load_config(self.cfg.root)
+            except AddressError as e:
+                raise EditError(400, str(e)) from e
+            except OSError as e:
+                raise EditError(500, f"Nothing was changed: {e.strerror or e}.") from e
+        return {"files": list(found.changes), "elsewhere": found.elsewhere}
+
     def commit(self, changes: list[dict], ai: list | None = None, discarded: list | None = None) -> dict:
         """Write and delete several files: all are checked first, so either all change or none does.
         `text` None deletes the file; `sha` is what the file must be now (None: it must not exist).
@@ -216,21 +234,26 @@ class LocalEditor:
 
     def _commit(self, changes: list[dict], ai: list | None, discarded: list | None) -> dict:
         from ..files.fmt import format_text
+        from ..files.history import rename_case
 
         plan = []
+        going = {c["path"] for c in changes if c.get("base64") is None and c["text"] is None}
         for c in changes:
             if c.get("base64") is not None:  # a picture of an article
                 path = self.picture(c)
                 plan.append((path, c["base64"]))
                 continue
             path, text, sha = self.resolve(c["path"], deleting=c["text"] is None), c["text"], c.get("sha")
+            recased = False
             if sha is None and text is not None and path.parent.is_dir():
                 clash = next((p.name for p in path.parent.iterdir()
                               if p.name != path.name and p.name.casefold() == path.name.casefold()), "")
-                if clash:
+                # pallet.ttl becomes Pallet.ttl: the old one goes in the same step
+                recased = bool(clash) and path.with_name(clash).relative_to(self.cfg.root.resolve()).as_posix() in going
+                if clash and not recased:
                     raise EditError(409, f"There is already a file {clash} whose name differs only in "
                                          "upper/lower case. Choose another identifier.")
-            current = path.read_bytes() if path.exists() else None
+            current = path.read_bytes() if path.exists() and not recased else None
             if (current is None) != (sha is None) or (current is not None and blob_sha(current) != sha):
                 raise EditError(409, "This term was changed outside the editor in the meantime. It has been "
                                      "reloaded; please make your change again.")
@@ -292,12 +315,15 @@ class LocalEditor:
                     raise EditError(500, "The editor's Turtle differs from 'termloom check --fix'. Please report this; "
                                          "nothing was saved.")
             plan.append((path, text))
+        plan.sort(key=lambda x: x[1] is not None)  # what goes first
         folders = [(self.cfg.root / m.path).resolve() for m in self.cfg.modules]
         articles = (self.cfg.root / (self.cfg.articles_path or "views")).resolve()
         try:
             write_all([(path, text.encode("utf-8") if isinstance(text, str) else text) for path, text in plan])
         except OSError as e:
             raise EditError(500, f"Nothing was saved: {e.strerror or e} ({Path(e.filename).name if e.filename else 'a file'}).") from e
+        top = self.cfg.root.resolve()
+        rename_case(top, sorted(going), [path.relative_to(top).as_posix() for path, text in plan if text is not None])
         for path, text in plan:
             if text is None:
                 parent = path.parent  # remove folders left empty (by-letter layout), not the module's own
@@ -796,6 +822,14 @@ def make_handler(editor: LocalEditor, port: int):
                 except EditError as e:
                     return self.send_json({"message": str(e)}, e.status)
                 except (ValueError, AttributeError) as e:
+                    return self.send_json({"message": f"Bad request: {e}"}, 400)
+            if urlparse(self.path).path == "/edit/api/address":
+                try:
+                    data = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+                    return self.send_json(editor.address(data))
+                except EditError as e:
+                    return self.send_json({"message": str(e)}, e.status)
+                except (ValueError, KeyError, TypeError, AttributeError) as e:
                     return self.send_json({"message": f"Bad request: {e}"}, 400)
             if urlparse(self.path).path != "/edit/api/commit":
                 return self.send_json({"message": "Not found"}, 404)

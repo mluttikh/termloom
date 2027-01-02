@@ -3,6 +3,8 @@
 import { blobSha } from "./backends.js";
 import { followTerms } from "./follow.js";
 import { answersText, isAnswersPath, readAnswers, sourceOf } from "./answers.js";
+import { NS, parse } from "./turtle.js";
+import { undoSet } from "./undo.js";
 import { describePath, isArticleFile, loadStale, overlayArticle, undoGroup } from "./articleparts.js";
 import { readView } from "./facets.js";
 import { changedFields } from "./inspectorview.js";
@@ -10,7 +12,7 @@ import { Vocabulary } from "./model.js";
 import { load as loadPart } from "./loading.js";
 import { go, hashOfSource, itemHref, route } from "./nav.js";
 import { isSourcePath, one, sourceByKey } from "./sourcefiles.js";
-import { changesNow, officially, refreshChanges, saveStatus } from "./saving.js";
+import { actionsDone, changesNow, officially, refreshChanges, saveStatus, undoAction } from "./saving.js";
 import { isGuidePath, moduleOfGuide } from "./guideanswers.js";
 import { B, canWrite, changed, feedback, isDirty, isViewPath, moduleTitle, O, S, setAnswers, setGuideFile, splitSave, V, views, what } from "./state.js";
 import { DOCS, HELP } from "./parts.js";
@@ -52,7 +54,7 @@ export async function showChanges(again = null) {
     const label = t ? labelOf(t) : fileId(path);
     const from = movedFrom.has(path) ? V.moduleOfPath(movedFrom.get(path)) : null;
     const kind = from ? `moved from ${from.title}` : st === "added" || st === "untracked" ? "new" : isRemoved(st) ? "deleted" : "changed";
-    const undoBtn = canWrite ? h("button", { class: "ed-btn link", type: "button", title: local ? "Put back the last version in Git" : "Put back the official version",
+    const undoBtn = canWrite && !S.addressBefore ? h("button", { class: "ed-btn link", type: "button", title: local ? "Put back the last version in Git" : "Put back the official version",
       onclick: async () => { undoBtn.disabled = true; await undo(path); } }, "Undo") : null;
     const other = !t && (isAnswersPath(path) ? { href: "#review" } : isGuidePath(path) ? { href: `#module=${encodeURIComponent(moduleOfGuide(path))}` } : isSourcePath(path) ? { href: sourceByKey(S, keyOf(path)) && hashOfSource(keyOf(path)) } : describePath(path));
     return h("li", {}, t ? h("a", { href: hrefOf(t), onclick: () => dlg.close() }, label) : other && other.href ? h("a", { href: other.href, onclick: () => dlg.close() }, label) : h("span", {}, label),
@@ -64,7 +66,10 @@ export async function showChanges(again = null) {
   const close = h("button", { class: "ed-btn", type: "button", onclick: () => dlg.close() }, "Close");
   const modules = () => [...new Set([...changed.keys()].map((p) => V.moduleOfPath(p)?.title).filter(Boolean))];
   const parts = [h("h2", {}, checking ? "Check your changes" : "Your changes"),
-    checking ? h("p", { class: "small muted" }, local ? "What you changed in the files. Change opens it; Undo puts back the last version in Git." : "What you changed, before you submit it. Change opens it; Undo puts back the published version.") : null,
+    checking ? h("p", { class: "small muted" }, S.addressBefore ? "What you changed in the files." : local ? "What you changed in the files. Change opens it; Undo puts back the last version in Git." : "What you changed, before you submit it. Change opens it; Undo puts back the published version.") : null,
+    S.addressBefore ? h("p", {}, "The web address of the vocabulary changed from ", h("code", {}, S.addressBefore), " to ", h("code", {}, S.baseIri),
+      ", in all these files and in others. They belong together, so no file is undone by itself. To go back, change the address back in ", h("a", { href: "#settings=address", onclick: () => dlg.close() }, "Settings"), ".") : null,
+    canWrite ? actionsList() : null,
     items.length ? h("ul", { class: "ed-changes" }, items) : h("p", { class: "muted" }, local ? "Nothing changed since the last version in Git." : "No changes yet.")];
   if (local) {
     const box = h("div", { class: "ed-propose", role: "status" }, h("p", { class: "small muted" }, "Looking at Git and GitHub…"));
@@ -101,6 +106,16 @@ export async function showChanges(again = null) {
   dlg.replaceChildren(...parts.filter(Boolean)); // a part left out is null, not the word
   if (!dlg.open) dlg.showModal();
   if (checking) changeWords(dlg);
+}
+
+/** What was done to several files at once, each with an Undo for all of them; null when there is nothing. */
+function actionsList() {
+  const done = actionsDone();
+  if (!done.length) return null;
+  return h("div", { class: "ed-done" }, h("h3", {}, "Done in one go"), h("ul", { class: "ed-changes" }, done.map(({ action, ready }) =>
+    h("li", {}, h("span", {}, action.label), h("span", { class: "muted small" }, ` · ${action.files.length} files${ready ? "" : ", some changed again since"}`),
+      ready ? h("button", { class: "ed-btn link", type: "button", title: "Put back all its files, as they were before it",
+        onclick: (e) => { e.target.disabled = true; undoAction(action); } }, "Undo") : null))));
 }
 
 // -- what submitting on GitHub and proposing from this computer share --------------------------------
@@ -233,7 +248,7 @@ async function proposal(box, foot, dlg, { items, list, answers, modules, again }
       ` ${adding ? "They go" : "Your changes go"} to ${now.repo} on GitHub${now.login ? `, as @${now.login}` : ""}, ${now.fresh || now.branch.startsWith("edit/") ? "on a branch of their own" : `on the branch ${now.branch}`}${adding ? "" : ", with a pull request"}. `, guide];
   out.push(h("p", { class: "ed-not-published" }, ...where),
     isDirty() ? h("p", { class: "ed-review-state warn" }, "The open form has changes that aren't saved. They don't go along.") : null,
-    now.also.length ? h("p", { class: "small" }, `Goes along: ${now.also.join(", ")}.`) : null,
+    now.also.length ? h("p", { class: "small" }, `Goes along: ${some(now.also.slice(0, 5), now.also.length)}.`) : null,
     now.earlier_count ? h("p", { class: "small" }, `Goes along: ${now.earlier_count === 1 ? "a version" : `${now.earlier_count} versions`} in Git that GitHub doesn't have yet (${some(now.earlier, now.earlier_count)}).`) : null,
     now.other_count ? h("p", { class: "small muted" }, `Stays out: other files that were changed (${some(now.others, now.other_count)}).`) : null,
     ...fields, adding || version ? null : answered.el);
@@ -267,8 +282,17 @@ async function changeWords(dlg) {
   }
 }
 
-/** Put back the official version of a changed file, and of the other changed files with the same terms
- * (a moved term is in two: its old file and its new one), in one commit. */
+/** What a Turtle file describes and refers to, for undoSet. */
+function partsOf(text) {
+  const has = V.termsIn(text), uses = new Set();
+  try {
+    for (const [s, p, o] of parse(text).triples) for (const x of [p, o]) if (x.t === "iri" && x.v !== s.v && !x.v.startsWith(NS.skos)) uses.add(x.v);
+  } catch { /* a file that can't be read refers to nothing */ }
+  return { has, uses };
+}
+
+/** Put back the official version of a changed file, and of the other changed files that can't do without it: those with the
+ * same terms (a moved term is in two: its old file and its new one), and those that refer to a term that goes, in one commit. */
 async function undo(path) {
   try {
     const files = new Map();
@@ -287,13 +311,19 @@ async function undo(path) {
     const terms = new Set(view ? [] : termsOf(await load(path)));
     const paths = article ? undoGroup(path, [...changed.keys()]) : [path];
     for (const p of paths) await load(p);
-    for (const p of view ? [] : changed.keys()) {
-      if (p !== path && p.endsWith(".ttl") && termsOf(await load(p)).some((x) => terms.has(x))) paths.push(p);
+    if (!view) {
+      const ttl = [...changed.keys()].filter((p) => p.endsWith(".ttl"));
+      await Promise.all(ttl.map(load));
+      for (const p of undoSet(path, new Map([path, ...ttl].map((p) => [p, { was: files.get(p).official, now: files.get(p).live?.text ?? null }])), partsOf)) {
+        if (p === path) continue;
+        paths.push(p);
+        for (const x of termsOf(files.get(p))) terms.add(x);
+      }
     }
     const changes = paths.map((p) => {
       const f = files.get(p), sha = f.live ? f.live.sha : null;
       return f.official && f.official.base64 !== undefined ? { path: p, base64: f.official.base64, sha } : { path: p, text: f.official ? f.official.text ?? f.official : null, sha };
-    }).filter((c) => c.text !== null || c.base64 || c.sha !== null);
+    }).filter((c) => c.text !== null || c.base64 || c.sha !== null).sort((a, b) => Number(a.text !== null) - Number(b.text !== null)); // what goes first
     const viewTitle = isViewPath(path) ? readView(files.get(path).live?.text || files.get(path).official || "")?.title : "";
     const names = article ? `the ${described}` : answers ? `the answers to ${sourceOf(path)}` : isGuidePath(path) ? `the answers to the guide of ${moduleTitle(moduleOfGuide(path))}` : isSourcePath(path) ? `the source "${sourceTitle(path)}"` : view ? `the view "${viewTitle || path}"` : [...terms].map((x) => (V.terms.has(x) ? V.label(x) : O.items.has(x) ? O.name(x) : x.split(/[/#]/).pop())).join(", ") || path;
     // A new term that goes takes the answers it gave with it: those requests from data are open again.

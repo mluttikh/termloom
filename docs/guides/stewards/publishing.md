@@ -30,7 +30,26 @@ site:
 and modules get one too. The address of a version, such as `def/ontology/1.0.0/`, leads to that release on GitHub.
 
 With another `base_iri`, such as `https://data.example.com/def/`, only the server at that address can do this: let it send
-readers on to the website. Never change `base_iri` for this once others use the identifiers.
+readers on to the website. After the first release, don't change `base_iri` for this.
+
+## Change the web address
+
+A vocabulary often starts at an address that was only a guess. Until the first [release](../engineers/releases.md) nobody else uses it, so
+you can still change it. Look first at what would change:
+
+```bash
+termloom refactor address https://w3id.org/acme/def/ --dry-run
+```
+
+Without `--dry-run` it changes `base_iri` and every file of the project that says the old address: terms, classes, rules, example data, queries,
+saved views and articles. `--prefix` changes the short name too, such as `acme` in `acme:pallet`. In the editor on your own computer it is under
+**Settings**, *Web address of the identifiers*. The way back is the same command with the old address.
+
+It also says what you have to do in other places: a data source has the old address in its own project, and a feedback bot has to be deployed again.
+
+**After a release** termloom refuses, because others may use the identifiers. Keep the address. When you can't, for instance because your organization has
+another name, let the old address send people on to the new one. An address at [w3id.org](https://w3id.org) is made for that: it can lead to another
+website later, and the identifiers stay the same.
 
 ## The license and where it comes from
 

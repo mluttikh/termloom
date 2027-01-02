@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vocabulary } from "../../src/termloom/editor/model.js";
 import { Ontology } from "../../src/termloom/editor/ontology.js";
-import { renamePlan } from "../../src/termloom/editor/bulk.js";
+import { mergePlan, renamePlan } from "../../src/termloom/editor/bulk.js";
 import { renameFiles } from "../../src/termloom/editor/rename.js";
 
 const BASE = "https://example.org/t/";
@@ -104,4 +104,60 @@ test("termloom rename's plan: what is named by identifier, prefix:name or IRI", 
   assert.deepEqual(run("to:Lorry", "t:Truck").problems, [`The new identifier must be in the same namespace, ${ONT}.`]);
   assert.deepEqual(run("nothing", "x").problems, ["There is no term, class, property or individual 'nothing'."]);
   assert.deepEqual(run("lorry", "truck").moved.find((m) => m.iri === BASE + "tipper"), { iri: BASE + "tipper", name: "Tipper" });
+});
+
+// -- before the first release (released.js) -----------------------------------------------------------------
+
+const fresh = (more = {}) => { const V = new Vocabulary({ ...settings, released: [], ...more }, files()); return [V, new Ontology(V)]; };
+
+test("never in a release: the old identifier goes without a trace, unless a signpost is asked for", () => {
+  const [V, O] = fresh();
+  const plan = renamePlan(V, O, BASE + "lorry", "truck");
+  assert.deepEqual([plan.problems, plan.signpost, plan.held], [[], false, ""]);
+  assert.equal(plan.changes.find((c) => c.path === "vocab/fleet/lorry.ttl").text, null);
+  apply(V, plan.changes);
+  assert.equal(V.terms.has(BASE + "lorry"), false);
+  assert.ok(![...V.files.values()].some((f) => /t:lorry\b/.test(f.text)));
+  const [V2, O2] = fresh();
+  assert.equal(renamePlan(V2, O2, BASE + "lorry", "truck", { signpost: true }).signpost, true);
+});
+
+test("in a release, used by data, or nobody can say: the signpost stays", () => {
+  const held = (more, data) => { const [V, O] = fresh(more); const p = renamePlan(V, O, BASE + "lorry", "truck", { data }); return [p.held, p.signpost]; };
+  assert.deepEqual(held({ released: [BASE + "lorry"] }), ["release", true]);
+  assert.deepEqual(held({ released: [BASE + "vehicle"] }), ["", false]);
+  assert.deepEqual(held({ released: null }), ["unknown", true]);
+  assert.deepEqual(held({}, [{ name: "mart", label: "mart 1", uses: { [BASE + "lorry"]: [{ table: "a", column: "b", how: "is" }] } }]), ["data", true]);
+  // A file that can't be changed here still names it.
+  const V = new Vocabulary({ ...settings, released: [] }, { ...files(), "vocab/fleet/_notes.ttl": term("x", "X", " ;\n    skos:related t:lorry") });
+  assert.equal(renamePlan(V, new Ontology(V), BASE + "lorry", "truck").held, "files");
+});
+
+test("only capitals: possible while nothing has to stay", () => {
+  const [V, O] = fresh();
+  const plan = renamePlan(V, O, BASE + "lorry", "Lorry");
+  assert.deepEqual(plan.problems, []);
+  apply(V, [...plan.changes].sort((a, b) => Number(a.text !== null) - Number(b.text !== null)));
+  assert.ok(V.terms.has(BASE + "Lorry") && !V.terms.has(BASE + "lorry") && !V.files.has("vocab/fleet/lorry.ttl"));
+  assert.match(renamePlan(...fresh({ released: [BASE + "lorry"] }), BASE + "lorry", "Lorry").problems[0], /has to stay/);
+});
+
+test("merging a term that was never in a release: it goes, and nothing points to it", () => {
+  const [V] = fresh();
+  const plan = mergePlan(V, BASE + "lorry", BASE + "vehicle");
+  assert.deepEqual([plan.problems, plan.signpost], [[], false]);
+  apply(V, plan.changes);
+  assert.ok(![...V.files.values()].some((f) => /t:lorry\b/.test(f.text)));
+  assert.ok(V.terms.get(BASE + "vehicle").synonyms.includes("Lorry"));
+  const [V2] = fresh({ released: [BASE + "lorry"] });
+  apply(V2, mergePlan(V2, BASE + "lorry", BASE + "vehicle").changes);
+  assert.equal(V2.terms.get(BASE + "lorry").status, "deprecated");
+});
+
+test("deleting: what was never in a release may go, also when it is approved", () => {
+  const approved = { ...files(), "vocab/fleet/box.ttl": term("box", "Box", " ;\n    <http://www.w3.org/ns/adms#status> <http://purl.org/adms/status/Completed>") };
+  const ask = (released) => { const V = new Vocabulary({ ...settings, released }, approved); return V.deletable(V.terms.get(BASE + "box"), [approved["vocab/fleet/box.ttl"]]); };
+  assert.equal(ask([]).ok, true);
+  assert.match(ask([BASE + "box"]).reason, /in a release/);
+  assert.match(ask(null).reason, /approved in the official vocabulary/);
 });

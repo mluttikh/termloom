@@ -2,7 +2,7 @@
 title: Acme Logistics Vocabulary
 description: Shared terms for shipping and warehousing at Acme Logistics, a fictional company used to demonstrate termloom.
 
-# Every term's identifier is base_iri + id. Choose these once; never change them later.
+# Every term's identifier is base_iri + id. The first release makes them permanent; until then, 'termloom refactor address' changes them in every file.
 base_iri: https://example.org/acme/def/
 prefix: acme
 

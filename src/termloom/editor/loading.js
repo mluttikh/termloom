@@ -9,6 +9,7 @@
 const PARTS = {
   article: () => import("./articleview.js"),
   articles: () => import("./articles.js"), // Markdown and formulas
+  bulk: () => import("./bulkview.js"), // merge, deprecate, another identifier, move, replace words, delete
   board: () => import("./boardview.js"),
   changes: () => import("./changesview.js"), // your changes, and submitting them
   group: () => import("./groupview.js"), // the form of a group of terms

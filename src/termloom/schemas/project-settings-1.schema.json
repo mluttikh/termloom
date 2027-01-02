@@ -85,6 +85,9 @@
       "properties": {"waitingDays": {"type": "integer", "description": "After how many days a proposal is waiting."}, "escalateTo": {"type": "string", "description": "Who is asked then."}}
     },
     "askSource": {"type": "boolean", "description": "Ask where a definition comes from, after saving one without a source."},
+    "released": {"type": ["array", "null"], "items": {"type": "string"}, "description": "The identifiers that were in a release, which are permanent. Empty before the first release; null when that can't be said, and then every identifier counts."},
+    "addressBefore": {"type": "string", "description": "When the web address of the identifiers isn't a version in Git yet: the one in the last version. Else empty, and always on the website."},
+    "usedElsewhere": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}, "description": "The identifiers that files name which the editor doesn't change along, such as example data and questions, with those files (on the website without them)."},
     "lookups": {
       "type": "object",
       "description": "The outside services that the project allows.",
