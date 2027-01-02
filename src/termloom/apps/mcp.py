@@ -226,8 +226,8 @@ TOOLS: list[dict] = [
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "search_terms",
      "description": "Find terms, classes, properties and individuals by what you'd call them: names, other "
-                    "names (synonyms), search-only names (misspellings and such), identifiers and definitions, "
-                    "allowing a typo. Send one to three key nouns, as people name the thing ('gross weight', "
+                    "names (synonyms), search-only names (misspellings and such), codes, identifiers, definitions and "
+                    "usage rules, allowing a typo in a name. Send one to three key nouns, as people name the thing ('gross weight', "
                     "'cross-dock'), not a whole question; when nothing matches, try a broader word or another name. "
                     "Returns approved entries; ask for drafts or retired ones explicitly.",
      "inputSchema": {"type": "object", "properties": {
@@ -245,7 +245,7 @@ TOOLS: list[dict] = [
                     "scope, the terms it is not to be confused with, status and what replaces it if retired; the names of everything it refers to; the tables and columns "
                     "of the data sources that hold it; and its module's guidance (its own usage rules come first).",
      "inputSchema": {"type": "object", "properties": {
-         "term": {"type": "string", "description": "Its IRI, its identifier, or its exact name"},
+         "term": {"type": "string", "description": "Its IRI, its identifier (parcel or acme:parcel), or its exact name"},
      }, "required": ["term"]}},
     {"name": "traverse",
      "description": "What an entity is connected to, up to a few steps out: broader and narrower terms, related "
@@ -560,8 +560,14 @@ class Server:
         return result
 
     # -- helpers ---------------------------------------------------------------------------------------------
+    @staticmethod
+    def full(v: Vocabulary, text: str) -> str:
+        """An identifier with its prefix, as the context packs write it (acme:parcel), as an IRI; anything else as it is."""
+        prefix, colon, rest = str(text).strip().partition(":")
+        return f"{v.prefixes[prefix]}{rest}" if colon and prefix in v.prefixes else str(text)
+
     def key(self, v: Vocabulary, text: str) -> str:
-        key = v.call("resolve", {"text": text})
+        key = v.call("resolve", {"text": text}) or v.call("resolve", {"text": self.full(v, text)})
         if not key:
             hits = v.call("search", {"text": text, "limit": 3, "statuses": None})
             maybe = "; ".join(f"{h['name']} ({h['key']})" for h in hits)
@@ -727,7 +733,7 @@ class Server:
 
     def tool_get_group(self, group: str) -> dict:
         v = self.current()
-        r = str(group).strip()
+        r = self.full(v, group).strip()
         found = next((g for g in v.groups if r in (g["iri"], g["id"])), None) or \
             next((g for g in v.groups if any(n.casefold() == r.casefold() for n in g["name"].values())), None)
         if found is None:
@@ -826,7 +832,7 @@ class Server:
         key = ""
         if str(about).strip():
             v = self.current()
-            key = v.call("resolve", {"text": str(about)}) or ""
+            key = v.call("resolve", {"text": str(about)}) or v.call("resolve", {"text": self.full(v, about)}) or ""
         self.usage.feedback(kind, key or str(about).strip(), str(text))
         return {"recorded": True, **({"about": key} if key else {}),
                 "note": "Kept on this computer for the vocabulary's stewards (termloom ai gaps). Thank you; no need to "
