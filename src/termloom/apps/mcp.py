@@ -54,8 +54,12 @@ if TYPE_CHECKING:
     from ..files.config import Config
 from ..model.guidance import sections as guidance_sections
 
-#: The protocol versions this server speaks, newest last. It answers with the client's when it knows it.
+#: The protocol versions that start with `initialize`, newest last. It answers with the client's when it knows it.
 PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
+#: The versions without that start: each request names its own version in `_meta`, and server/discover says what there is.
+STATELESS_VERSIONS = ("2026-07-28",)
+OWN = "io.modelcontextprotocol/"  # before the protocol's own names in `_meta`
+KEEP = 300_000  # milliseconds a client may keep the answer to server/discover and tools/list
 SERVED = ("approved", "")  # statuses served without asking; "" for entities with none
 RETIRED = ("deprecated", "withdrawn")
 CHECK_EVERY = 2.0  # seconds between looks at the files, to notice a change (in the background)
@@ -1087,10 +1091,42 @@ class Server:
 # -- the protocol -----------------------------------------------------------------------------------------------
 
 
-def handle(server: Server, message: dict) -> dict | None:
-    """The answer to one JSON-RPC message, or None for a notification."""
+def introduced(server: Server, info: Any) -> None:
+    """Keep what the assistant calls itself, for the usage log. Since 2026-07-28 it may say so with each request."""
+    info = info if isinstance(info, dict) else {}
+    server.client = " ".join(str(info.get(k, "")) for k in ("name", "version") if info.get(k))[:80]
+    if server.usage:
+        server.usage.client = server.client
+
+
+def itself(server: Server) -> dict:
+    """Which program this is, and of which vocabulary."""
     from .. import __version__
 
+    return {"name": "termloom", "title": f"{server.config.title} (termloom)", "version": __version__}
+
+
+def instructions(server: Server) -> str:
+    """What the tools are for, and when to use which."""
+    return (f"The vocabulary of {server.config.title}: its terms, classes and properties with their "
+            "definitions, usage rules, and the data tables bound to them. Use search_terms and get_term "
+            "for what a word means here and how it is used, get_context_pack before "
+            "answering about a module's domain, get_table before writing SQL. "
+            + ("search_articles and get_article give the articles that explain terms at "
+               f"more length. {ARTICLES_NOTICE} " if server.has_articles() else "")
+            + ("search_sources and get_source say what the vocabulary rests on. " if server.has_sources() else "")
+            + "Search with one to three key nouns, not a whole question, and when nothing "
+            "matches try a broader word or another name before saying the vocabulary hasn't "
+            "it. Prefer approved entries, and give the IRI of each one you use, so the user "
+            "can look it up. "
+            + f"Approved entries are served by default; drafts are marked. {NOTICE}"
+            + (" When the vocabulary lacked something your task needed, say so once with "
+               "report_feedback. This server keeps a log of what is asked on this computer, "
+               "for the vocabulary's stewards." if server.usage else ""))
+
+
+def handle(server: Server, message: dict) -> dict | None:
+    """The answer to one JSON-RPC message, or None for a notification."""
     method, mid = message.get("method"), message.get("id")
     if mid is None:  # a notification (notifications/initialized, cancelled, ...): nothing to answer
         return None
@@ -1102,32 +1138,38 @@ def handle(server: Server, message: dict) -> dict | None:
         return {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": text}}
 
     params = message.get("params") or {}
+    meta = params.get("_meta")
+    meta = meta if isinstance(meta, dict) else {}
+    stateless = method == "server/discover" or f"{OWN}protocolVersion" in meta
+    if stateless:
+        for key, kind in (("protocolVersion", str), ("clientCapabilities", dict)):
+            if not isinstance(meta.get(OWN + key), kind):
+                return fail(-32602, f"Invalid params: _meta needs {OWN}{key}")
+        asked = meta[f"{OWN}protocolVersion"]
+        if asked not in STATELESS_VERSIONS:
+            answer = fail(-32022, "Unsupported protocol version")
+            answer["error"]["data"] = {"supported": list(STATELESS_VERSIONS), "requested": asked}
+            return answer
+        if method in ("initialize", "ping"):  # not in these versions any more
+            return fail(-32601, f"Unknown method: {method}")
+        introduced(server, meta.get(f"{OWN}clientInfo"))
+
+        def ok(result: dict) -> dict:
+            kept = {"ttlMs": KEEP, "cacheScope": "private"} if method in ("server/discover", "tools/list") else {}
+            return {"jsonrpc": "2.0", "id": mid,
+                    "result": {**result, **kept, "resultType": "complete", "_meta": {f"{OWN}serverInfo": itself(server)}}}
+
+    if method == "server/discover":
+        server.warm()
+        return ok({"supportedVersions": list(STATELESS_VERSIONS), "capabilities": {"tools": {}},
+                   "instructions": instructions(server)})
     if method == "initialize":
-        info = params.get("clientInfo") or {}
-        server.client = " ".join(str(info.get(k, "")) for k in ("name", "version") if info.get(k))[:80]
-        if server.usage:
-            server.usage.client = server.client
+        introduced(server, params.get("clientInfo"))
         server.warm()
         asked = str(params.get("protocolVersion", ""))
         version = asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[-1]
-        title = server.config.title
         return ok({"protocolVersion": version, "capabilities": {"tools": {"listChanged": False}},
-                   "serverInfo": {"name": "termloom", "title": f"{title} (termloom)", "version": __version__},
-                   "instructions": (f"The vocabulary of {title}: its terms, classes and properties with their "
-                                    "definitions, usage rules, and the data tables bound to them. Use search_terms and get_term "
-                                    "for what a word means here and how it is used, get_context_pack before "
-                                    "answering about a module's domain, get_table before writing SQL. "
-                                    + ("search_articles and get_article give the articles that explain terms at "
-                                       f"more length. {ARTICLES_NOTICE} " if server.has_articles() else "")
-                                    + ("search_sources and get_source say what the vocabulary rests on. " if server.has_sources() else "")
-                                    + "Search with one to three key nouns, not a whole question, and when nothing "
-                                    "matches try a broader word or another name before saying the vocabulary hasn't "
-                                    "it. Prefer approved entries, and give the IRI of each one you use, so the user "
-                                    "can look it up. "
-                                    + f"Approved entries are served by default; drafts are marked. {NOTICE}"
-                                    + (" When the vocabulary lacked something your task needed, say so once with "
-                                       "report_feedback. This server keeps a log of what is asked on this computer, "
-                                       "for the vocabulary's stewards." if server.usage else ""))})
+                   "serverInfo": itself(server), "instructions": instructions(server)})
     if method == "ping":
         return ok({})
     if method == "tools/list":
