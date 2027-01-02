@@ -1,5 +1,7 @@
 # Does it help an assistant to see what changed?
 
+The other measurement, about the hierarchy and the classes, is in [hierarchy/](hierarchy/README.md).
+
 When a term changed that an article explains, `termloom ai serve` gives an AI assistant the old and the new definition with the article. This
 measures whether that leads to fewer wrong answers. There are 16 questions about made-up terms of a transport company. Each article was
 written before the definition of its term changed, and still follows the old one.

@@ -1,0 +1,69 @@
+# 30 questions about vocabulary.yaml. They were fixed before any model saw them.
+#   kind    words     a definition or usage rule is enough
+#           named     needs the hierarchy, and every definition on the way names its broader term
+#           unnamed   needs the hierarchy, and a definition on the way doesn't name its broader term
+#           classes   only a class, or a rule of a class, says it
+#   uses    the terms that lead to the answer
+- {id: long-rentals, kind: words, uses: [long-rental], right: 2,
+   question: "Six rentals took 7, 21, 28, 29, 30 and 14 rental days. How many of them are long rentals?"}
+- {id: utilisation, kind: words, uses: [utilisation], right: 75,
+   question: "In a quarter of 92 days, a machine was in repair for 12 days and rented on 60. What was its utilisation, as a percentage?"}
+- {id: rental-days, kind: words, uses: [rental-day], right: 6,
+   question: "A customer collected a machine on Monday 4 May at 16:00 and brought it back on Saturday 9 May at 8:00. How many rental days is that?"}
+- {id: deposit, kind: words, uses: [deposit], right: 700,
+   question: "Two private customers rent for 1,200 and 2,400 euros. How many euros of deposit do they pay together?"}
+- {id: weekend, kind: words, uses: [weekend-charge], right: 240,
+   question: "The day charge of a machine is 80 euros. How many euros does it cost for two separate weekends, with the weekend charge?"}
+- {id: idle, kind: words, uses: [idle-machine], right: 3,
+   question: "Five machines were last rented 12, 44, 45, 60 and 200 days ago. How many of them are idle machines?"}
+- {id: late-returns, kind: words, uses: [late-return], right: 2,
+   question: "Four machines had Tuesday as their last rental day. They came back on Tuesday at 17:00, and on Wednesday at 9:30, 10:30 and 14:00. How many are a late return?"}
+- {id: mini-excavators, kind: words, uses: [mini-excavator], right: 2,
+   question: "Four diggers on tracks weigh 1.8, 5.5, 6.5 and 8 tonnes. How many of them are mini excavators?"}
+
+- {id: access-platforms, kind: named, uses: [scissor-lift, boom-lift, mast-lift], right: 60,
+   question: "Rentals last month by kind: scissor lift 31, scaffold tower 8, boom lift 12, light tower 5, mast lift 17, roller 9. How many were rentals of an access platform?"}
+- {id: compactors, kind: named, uses: [plate-compactor, roller, rammer], right: 53,
+   question: "Rentals last month by kind: road plate 14, vibrating plate 21, rammer 23, scissor lift 31, roller 9, mini excavator 19. How many were rentals of a compactor?"}
+- {id: rental-charges, kind: named, uses: [day-charge, week-charge, weekend-charge], right: 9700,
+   question: "Invoiced last week in euros by charge: day charge 4200, week charge 3900, weekend charge 1600, haulage 850, late return 300. How many euros were rental charges?"}
+- {id: powered, kind: named, uses: [boom-lift, roller, rammer, access-platform, compactor], right: 44,
+   question: "Rentals last month by kind: boom lift 12, site fence 40, roller 9, scaffold tower 8, rammer 23. How many were rentals of a powered machine?"}
+- {id: roller-inspections, kind: named, uses: [roller, compactor, powered-machine, road-plate, loose-equipment], right: 66,
+   question: "We have 14 rollers and 10 road plates. How many inspections do we plan for them in a year, in total?"}
+- {id: height-insurance, kind: named, uses: [mast-lift, scaffold-tower, access-platform, loose-equipment], right: 180,
+   question: "A customer rents three mast lifts and two scaffold towers, for 5 days. How many euros of height insurance do we add in total?"}
+- {id: wear, kind: named, uses: [leaking-hose, worn-tread, weak-battery], right: 35,
+   question: "Damage last month by kind: leaking hose 16, wrong fuel 3, dented panel 11, worn tread 12, flat tyre 9, weak battery 7. How many cases were wear?"}
+- {id: trade-customers, kind: named, uses: [builder, gardener, event-organiser], right: 143,
+   question: "Customers by kind: builder 88, gardener 41, event organiser 14, municipality 6, private customer 230. How many are trade customers?"}
+
+- {id: earthmovers, kind: unnamed, uses: [mini-excavator, wheel-loader, trencher, site-dumper], right: 49,
+   question: "Rentals last month by kind: mini excavator 19, wheel loader 13, roller 9, trencher 6, site dumper 11, road plate 14. How many were rentals of an earthmover?"}
+- {id: site-supplies, kind: unnamed, uses: [generator, light-tower, heater, pump], right: 46,
+   question: "Rentals last month by kind: generator 18, site fence 40, light tower 5, water pump 16, building heater 7, road plate 14. How many were rentals of a site supply?"}
+- {id: powered-and-not, kind: unnamed, uses: [mini-excavator, wheel-loader, generator, pump, scissor-lift], right: 63,
+   question: "Rentals last month by kind: scissor lift 31, generator 18, mini excavator 19, wheel loader 13, water pump 16, scaffold tower 8. How many were rentals of a powered machine?"}
+- {id: loader-inspections, kind: unnamed, uses: [wheel-loader, earthmover, generator, powered-machine], right: 32,
+   question: "We have 5 wheel loaders and 12 generators. How many inspections do we plan for them in a year, in total?"}
+- {id: service-charges, kind: unnamed, uses: [haulage, cleaning, operator-hire, instruction], right: 2130,
+   question: "Invoiced last week in euros by charge: day charge 4200, haulage 850, cleaning 240, operator hire 1100, instruction 180, late return 300. How many euros were service charges?"}
+- {id: revenue, kind: unnamed, uses: [late-return, lost-key, cleaning, penalty], right: 8950,
+   question: "Invoiced last week in euros by charge: day charge 4200, week charge 3900, haulage 850, cleaning 240, late return 300, lost key 90. How many euros of it count as revenue?"}
+- {id: customer-damage, kind: unnamed, uses: [wrong-fuel, dented-panel, flat-tyre, broken-lamp], right: 23,
+   question: "Damage last month by kind: leaking hose 16, wrong fuel 3, dented panel 11, flat tyre 9, broken lamp 8. How many cases were customer damage?"}
+- {id: deposits, kind: unnamed, uses: [municipality, water-board, school, housing-association, public-customer], right: 88,
+   question: "New customers this year by kind: builder 52, municipality 6, water board 4, school 13, housing association 5, private customer 31. From how many of them do we ask a deposit?"}
+
+- {id: signatures, kind: classes, uses: [HandoverReport, signedBy], right: 62,
+   question: "We have 31 complete handover reports. How many signatures are on them in total?"}
+- {id: anchor-points, kind: classes, uses: [ScissorLift, BoomLift, AccessPlatform], right: 28,
+   question: "We check every anchor point of 5 scissor lifts and 2 boom lifts. How many anchor points is that?"}
+- {id: full-service, kind: classes, uses: [FullServiceRental], right: 3,
+   question: "The invoices of six rentals have these charges: (1) day charge, haulage. (2) day charge, haulage, operator hire. (3) week charge, operator hire. (4) week charge, haulage, operator hire, instruction. (5) weekend charge, haulage, instruction. (6) week charge, haulage, cleaning, operator hire. How many of them are full-service rentals?"}
+- {id: fewest-rentals, kind: classes, uses: [Rental, RentalLine, covers], right: 4,
+   question: "A builder wants to rent 20 pieces of equipment at once. What is the smallest number of rentals that we can write that in?"}
+- {id: same-maker-number, kind: classes, uses: [Equipment, serialNumber], right: 46,
+   question: "A list of our equipment has 50 rows, and 46 different serial numbers. How many pieces of equipment are on it?"}
+- {id: trade-or-private, kind: classes, uses: [PrivateCustomer, TradeCustomer], right: 65,
+   question: "A mailing goes to 40 trade customers and 25 private customers. The two lists may overlap if the vocabulary allows it. What is the smallest number of customers that can be on the lists together?"}

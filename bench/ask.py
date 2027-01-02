@@ -137,6 +137,8 @@ def judge(q: dict, text: str) -> str:
 class ClaudeCode:
     """Claude Code on the plan it is signed in with: with these tools only, none of its own, and none of your settings."""
 
+    script, system = HERE / "ask.py", SYSTEM  # hierarchy.py has its own
+
     def __init__(self, model: str, effort: str, most: float, folder: Path, start=subprocess.run):
         self.model, self.effort, self.most, self.folder, self.start = model, effort, most, folder, start
         self.used = 0.0
@@ -144,9 +146,9 @@ class ClaudeCode:
         (folder / "no-console").mkdir(exist_ok=True)
 
     def command(self, q: dict, way: str) -> list[str]:
-        server = {"command": sys.executable, "args": [str(HERE / "ask.py"), "--serve", str(self.folder / "project"), "--way", way]}
+        server = {"command": sys.executable, "args": [str(self.script), "--serve", str(self.folder / "project"), "--way", way]}
         return [shutil.which("claude") or "claude", "-p", q["question"], "--model", self.model, "--effort", self.effort,
-                "--system-prompt", SYSTEM, "--tools", "", "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence",
+                "--system-prompt", self.system, "--tools", "", "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence",
                 "--max-turns", str(TURNS), "--output-format", "stream-json", "--verbose", "--strict-mcp-config",
                 "--mcp-config", json.dumps({"mcpServers": {"termloom": server}}), "--allowedTools", "mcp__termloom"]
 
@@ -187,10 +189,10 @@ def read(path: Path) -> list[dict]:
     return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()] if path.exists() else []
 
 
-def run(ask, out: Path, times: int, jobs: int) -> str:
+def run(ask, out: Path, times: int, jobs: int, asked: list[dict] | None = None, ways: tuple = WAYS) -> str:
     """Ask what isn't in `out` yet, and write each answer there: a run that stopped goes on. Why it stopped, or ""."""
     done = {(r["id"], r["way"], r["time"]) for r in read(out)}
-    todo = [(q, way, t) for t in range(1, times + 1) for q in questions() for way in WAYS if (q["id"], way, t) not in done]
+    todo = [(q, way, t) for t in range(1, times + 1) for q in asked or questions() for way in ways if (q["id"], way, t) not in done]
     lock, stopped = threading.Lock(), []
 
     def one(case) -> None:
