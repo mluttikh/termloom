@@ -10,7 +10,6 @@ from .. import __version__
 from ..files.config import ConfigError, find_root, not_utf8
 from .commands import assistants, checks, lookup, project, reviews, terms, website
 from .conduct import FINE, WRONG, Command, Stop, Usage, code_of, equip, failed, read, run
-from .renamed import new_name
 
 #: Every command, as `termloom --help` and the documentation group them.
 COMMANDS = {
@@ -109,9 +108,6 @@ def main(argv: list[str] | None = None) -> int:
         return FINE
     if argv[:1] == ["help"]:  # `termloom help add term` is `termloom add term --help`
         argv = [*argv[1:], "--help"]
-    if said := new_name(argv):
-        print(said, file=sys.stderr)
-        return WRONG
     as_json = "--json" in argv
     try:
         args = read(build_parser(), argv)

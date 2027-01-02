@@ -61,7 +61,7 @@ def test_help_as_a_word(capsys):
             main(args)
         assert done.value.code == 0 and "Euro pallet" in capsys.readouterr().out
     assert main(["sheet"]) == 2 and "export" in capsys.readouterr().out  # nothing was done
-    assert main(["help", "fmt"]) == 2 and "`termloom fmt` is now" in capsys.readouterr().err
+    assert main(["help", "fmt"]) == 2 and "there is no command 'fmt'" in capsys.readouterr().err
 
 
 # -- typing mistakes --------------------------------------------------------------------------------------

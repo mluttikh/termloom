@@ -8,7 +8,18 @@ search:
 termloom is in early development. Until 1.0, settings and commands may still change; this page says
 when they do.
 
-## Unreleased
+## 0.26.0 (2027-01-02)
+
+**The form in the editor is calmer.** It shows what a term or class has; empty fields wait under *Add*, a finished rule is a sentence, and help shows where you need it.
+
+**The home page of the website is for who looks up a word.** It opens with a search field, then the subjects with the words that matter most in each, and what is new. A new order
+of the terms, *By subject*, takes the place of the Map and the Network.
+
+**The documentation has an easier way in.** It starts with what termloom is and when another tool fits better, and the long guides are several short ones. The documentation website is now
+about the version you can install.
+
+Upgrading from 0.25: run `termloom upgrade` in the project. It changes the version in the workflows, takes the setting `site.network` out of `ontology.yaml`, and makes a list of a saved view of the
+Map. Your terms and classes stay as they are. From 0.24 or earlier, with workflows that you changed: [upgrade to 0.25.1 first](guides/admins/upgrade.md#commands-with-a-new-name).
 
 ### Added
 
@@ -38,9 +49,11 @@ when they do.
   [Rules and individuals](guides/engineers/ontology-rules.md) and [Let an assistant propose changes](guides/engineers/agents-changes.md). The two guides about spreadsheets are [one](guides/stewards/spreadsheets.md). What you only look up is in
   the reference: [What is on the website](reference/website.md), [Sources](reference/sources.md), [What termloom does with data](reference/data.md) and
   [What AI assistants get](reference/ai-server.md). Old links go on to the right place.
-- **Repaired:** the guide for AI assistants started the server with `termloom mcp`, which has been `termloom ai serve` since 0.25.0.
 
 ### Removed
+
+- **The old names of commands.** Since 0.25.0 an old name, such as `termloom validate`, only said the new one. Now termloom doesn't know it. On 0.24 or earlier, see
+  [Commands with a new name](guides/admins/upgrade.md#commands-with-a-new-name).
 
 - **The Map and the Network.** Both showed the whole vocabulary as one picture, on the website and (the Map) in the editor. In a vocabulary of fifty terms or more, most names didn't
   fit in the Map, and what the Network showed is in lists: *Not linked to other terms* and *No definition yet* on the Workspace. *Terms*, *By subject* takes their place, and their old
@@ -72,12 +85,16 @@ when they do.
   others, also by everyday words. The order never changes. ⌘K also goes to a field that is out of sight, and a list opens with its first line.
 - **A calmer form: rules are sentences.** A finished rule, full definition, key, property chain, division or check shows as the sentence that says it, such as
   *has shipper: exactly 1 Shipper*. Click it to change it, and *Done* closes it again. Checks on data now say in words what they ask, too.
-- **A click that did nothing.** Leaving a field with a mistake shows a message, which could move a button away while you clicked it. The message now waits for the click.
 - **A calmer form: one list of parts.** Every form has it now, also that of a term, with how much is in each part. It is one line that stays in view while you scroll, or a
   list beside the form where there is room.
 
 - **The number in a tree counts every level.** In a module's tree on the website, the number beside a term said how many terms are directly below it. It now
   counts the terms below those too. The tree in the editor has the same number.
+
+### Fixed
+
+- **A click that did nothing.** Leaving a field with a mistake shows a message, which could move a button away while you clicked it. The message now waits for the click.
+- **The set-up for AI assistants.** The guide started the server with `termloom mcp`, which has been `termloom ai serve` since 0.25.0.
 
 ## 0.25.1 (2026-12-31)
 

@@ -20,7 +20,6 @@ from pathlib import Path
 from .. import __version__
 from ..files.config import CONFIG_FILE, Config
 from ..files.views import canonical, read_views, without_map
-from .renamed import by_hand, renamed
 from .scaffold import DEFAULT_SPEC, PARTS, TEMPLATE_DIR, part_of, template_values, templates
 
 HISTORY = TEMPLATE_DIR.parent / "history.json"
@@ -90,11 +89,6 @@ def _repin(text: str) -> str:
         return f"termloom=={major}.{minor}.*" if m["patch"] == ".*" else f"termloom=={__version__}"
 
     return "".join(line if line.lstrip().startswith("#") else _PIN.sub(new, line) for line in text.splitlines(keepends=True))
-
-
-def _now(text: str) -> str:
-    """A workflow's text with this version of termloom, and the names its commands have now."""
-    return renamed(_repin(text))
 
 
 def _values_in(template: str, text: str) -> dict[str, str] | None:
@@ -210,16 +204,15 @@ def plan(cfg: Config, add: Collection[str] = ()) -> Plan:
         found = next((v for t in (template, *(x["text"] for x in reversed(past["older"]))) if (v := _values_in(t, text)) is not None), None)
         if found is None:
             made = next((x["text"] for x in past["older"] if not pins or _minor(pins[0]) <= _minor(x["to"])), template)
-            out.kept[name] = _news(*(_repin(_fill(t, values)) for t in (made, template)), _now(text))
-            after = _now(text) if name in workflows else text
+            out.kept[name] = _news(*(_repin(_fill(t, values)) for t in (made, template)), _repin(text))
+            after = _repin(text) if name in workflows else text
         else:
             after = _repin(_fill(template, {**values, **found}))
         if after != text:
-            only = after == _repin(text)  # not when a command has another name: with the old one the workflow stops
-            out.changes.append(Change(name, path, text, after, "version" if only else "renewed"))
+            out.changes.append(Change(name, path, text, after, "version" if after == _repin(text) else "renewed"))
     for name, text in texts.items():  # the project's own workflows
-        if name not in current and _now(text) != text:
-            out.changes.append(Change(name, workflows[name], text, _now(text), "version" if _now(text) == _repin(text) else "renewed"))
+        if name not in current and _repin(text) != text:
+            out.changes.append(Change(name, workflows[name], text, _repin(text), "version"))
     _owners(cfg, out)
     _gone(cfg, out)
     out.spec = spec
@@ -268,11 +261,6 @@ def left_to_do(cfg: Config, out: Plan) -> list[str]:
     readme = _read(cfg.root / "README.md") or ""
     if readme != _repin(readme):
         todo.append(f"README.md still says to install an older termloom: change that to {out.spec}.")
-    written = {c.path: c.after for c in out.changes}
-    folder = _github(cfg, _repo(cfg)) / WORKFLOWS
-    for path in (*(sorted(folder.glob("*.y*ml")) if folder.is_dir() else ()), cfg.root / ".pre-commit-config.yaml", cfg.root / "AGENTS.md", cfg.root / "README.md"):
-        if old := by_hand(written.get(path) or _read(path) or ""):
-            todo.append(f"{cfg.rel(path)} uses old names of commands: {', '.join(f'{a} is now {b}' for a, b in old.items())}.")
     return todo
 
 

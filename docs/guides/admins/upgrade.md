@@ -6,7 +6,7 @@ termloom is in two places: on your own computer, and in the project's workflows 
 editor and check every pull request. A new version on your computer changes nothing on GitHub. `termloom upgrade` brings the
 project along.
 
-You can see which version built a website at the bottom of each page: *made with termloom 0.25.1*.
+You can see which version built a website at the bottom of each page: *made with termloom 0.26.0*.
 
 ## Steps
 
@@ -34,12 +34,13 @@ You can see which version built a website at the bottom of each page: *made with
 
 | Files | What happens |
 | --- | --- |
-| The workflows in `.github/workflows` | They install the new version, and get termloom's newest text. In a workflow of your own, only the version of termloom and the [names of commands](#commands-with-a-new-name) change. |
+| The workflows in `.github/workflows` | They install the new version, and get termloom's newest text. In a workflow of your own, only the version of termloom changes. |
 | The issue forms, the pull request template, `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `.pre-commit-config.yaml` | They get termloom's newest text. |
 | The feedback bot | The same. [Deploy it](feedback-bot.md) again afterwards. |
 | `.github/CODEOWNERS`, when `termloom github owners` wrote it | Made again from the stewards in `ontology.yaml`. |
+| `ontology.yaml` and the saved views in `views/` | Only what termloom no longer has goes: the setting `site.network`, and a view of the Map becomes a list. |
 
-It never touches `ontology.yaml`, `README.md`, your SHACL rules, terms, classes or articles, and it commits nothing.
+It never touches `README.md`, your SHACL rules, terms, classes or articles, and it commits nothing.
 
 **A file you changed stays as it is.** termloom knows the text that each version gave a file, so it can tell. It shows what is
 new in its own version, for you to copy if you want it. **A file you deleted stays deleted**; a file that is new in termloom is
@@ -47,8 +48,14 @@ added.
 
 ## Commands with a new name
 
-In version 0.25 the commands got other names, in groups: `termloom` alone lists them. An old name does nothing any more, but says
-the new one. `termloom upgrade` puts the new names in the workflows, also in those you changed, and says where you have to do it yourself.
+In version 0.25 the commands got other names, in groups: `termloom` alone lists them. The old names don't work any more.
+
+If the project is on 0.24 or earlier and has workflows that you changed, upgrade in two steps. Version 0.25.1 still knows the old names: it puts the
+new ones in your workflows, and says where you have to do it yourself. Commit the result, and go on with the steps above.
+
+```bash
+uvx termloom@0.25.1 upgrade
+```
 
 | Was | Is now |
 | --- | --- |
