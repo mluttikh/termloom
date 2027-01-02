@@ -131,7 +131,7 @@ text of the original changes later, the translation says [*May be out of date*](
 
 ## For AI assistants
 
-An assistant that uses the vocabulary through [`termloom ai serve`](../engineers/agents.md#articles) sees a
+An assistant that uses the vocabulary through [`termloom ai serve`](../../reference/ai-server.md#articles) sees a
 term's articles by title and summary, and reads one only when it asks for it: so write a summary that
 says what the article answers. It is told that where an article and a definition or usage rule differ, the
 definition and usage rule hold, and when an article may be out of date. An article that reads like

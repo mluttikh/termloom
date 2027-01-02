@@ -1,7 +1,7 @@
 # Reference
 
 Exact descriptions, for looking things up. Most of these pages are
-generated from termloom's code and templates, so they match the version they were published with. Written by hand are this one, *What is on the website*, *Sources* and the Python API. The examples of the Python
+generated from termloom's code and templates, so they match the version they were published with. Written by hand are this one, *What is on the website*, *Sources*, *What termloom does with data*, *What AI assistants get*, *How AI suggestions fare*, *A foundation in the downloads* and the Python API. The examples of the Python
 API run as tests.
 
 | Page | What's in it |
@@ -14,6 +14,10 @@ API run as tests.
 | [Labels and issue forms](labels-and-forms.md) | The feedback labels and the fields of each form. |
 | [What is on the website](website.md) | Each page of the website, and the files for programs next to them. |
 | [Sources](sources.md) | Every kind and field of a source, and how it is written in RDF. |
+| [What termloom does with data](data.md) | On the website, in the checks and as RDF. |
+| [What AI assistants get](ai-server.md) | The tools of `termloom ai serve`, and context packs. |
+| [How AI suggestions fare](ai-yield.md) | The columns of `termloom ai record yield`. |
+| [A foundation in the downloads](foundation.md) | What others see of BFO, Common Core or IOF. |
 | [Ontology digest](ontology-digest.md) | The file tools that bind data to the ontology read: every field. |
 | [Binding manifest](binding-manifest.md) | The file a data source publishes to say what its tables and columns mean: every field. |
 | [Python API](python-api.md) | Load, check, change, build and export a project from a Python script, and add an export format. |

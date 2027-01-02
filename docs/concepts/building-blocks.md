@@ -223,7 +223,7 @@ a sea shipment has a vessel.
 | --- | --- | --- |
 | A pallet in a shipment | It is a *part*. A pallet is not a shipment. | A property, such as *contains unit* |
 | A delayed shipment | It is a *state*, which passes. | A property, such as *status* |
-| Speedy Freight, a carrier | It is *one thing*, not a kind of thing. | An [individual](../guides/engineers/ontology.md#add-individuals) of the class *Carrier* |
+| Speedy Freight, a carrier | It is *one thing*, not a kind of thing. | An [individual](../guides/engineers/ontology-rules.md#add-individuals) of the class *Carrier* |
 | A narrower term in the vocabulary | *Narrower* doesn't promise *is a*: see [Broader term](#broader-term). | Nothing: the two trees may differ |
 
 **The mistake to watch for** is an exception. Say that some shipments go back empty and have no consignee. You
@@ -276,7 +276,7 @@ all, so a few well-chosen ones make every other check stronger.
 **The mistake to watch for** is to say it of roles. *Carrier* and *Shipper* look like two different things, but one company can be both.
 Ask: could one single thing ever be both, even for a day? Then they aren't disjoint.
 
-**How to do it:** [Keys, and kinds without overlap](../guides/engineers/ontology.md#keys-and-kinds-without-overlap).
+**How to do it:** [Keys, and kinds without overlap](../guides/engineers/ontology-rules.md#keys-and-kinds-without-overlap).
 
 !!! abstract "Formal definition: `owl:disjointWith`"
 
@@ -315,7 +315,7 @@ shipment and goes by road, a reasoner adds that it is a road shipment. A [rule](
 **The mistake to watch for** is a definition that is too wide. Define *Express shipment* as "a shipment that has a carrier", and every
 shipment with a carrier is an express one. Try the sentence the other way round: is *everything* that fits really one?
 
-**How to do it:** [Full definitions](../guides/engineers/ontology.md#full-definitions).
+**How to do it:** [Full definitions](../guides/engineers/ontology-rules.md#full-definitions).
 
 !!! abstract "Formal definition: `owl:equivalentClass`"
 
@@ -372,7 +372,7 @@ termloom check --data examples/shipments.ttl
 
 **Watch out for *only*.** It is also true of a member that has none: see [At least one and only](#at-least-one-and-only).
 
-**How to do it:** [Add rules](../guides/engineers/ontology.md#add-rules), and [checks on data](../guides/engineers/shacl.md#checks-on-data-for-a-class).
+**How to do it:** [Add rules](../guides/engineers/ontology-rules.md#add-rules), and [checks on data](../guides/engineers/shacl.md#checks-on-data-for-a-class).
 
 !!! abstract "Formal definition: `owl:Restriction`"
 
@@ -434,7 +434,7 @@ editor says it below the rule: *That is also true of one that has none.*
 **From your data, a reasoner seldom concludes an *only*.** You wrote down three parcels, but perhaps there is something else on the
 pallet that nobody wrote down. An *at least one* does follow, from the first parcel.
 
-**How to do it:** [Add rules](../guides/engineers/ontology.md#add-rules).
+**How to do it:** [Add rules](../guides/engineers/ontology-rules.md#add-rules).
 
 !!! abstract "Formal definition: `owl:someValuesFrom`, `owl:allValuesFrom`"
 
@@ -532,7 +532,7 @@ the number that this carrier gives.
 **The mistake to watch for** is to expect that a double number is reported. It isn't: the two shipments quietly become one,
 with the facts of both mixed together. To find double numbers in your data, look for them there, with a query or a test.
 
-**How to do it:** [Keys, and kinds without overlap](../guides/engineers/ontology.md#keys-and-kinds-without-overlap).
+**How to do it:** [Keys, and kinds without overlap](../guides/engineers/ontology-rules.md#keys-and-kinds-without-overlap).
 
 !!! abstract "Formal definition: `owl:hasKey`"
 
@@ -708,7 +708,7 @@ Three things that look alike when you talk about who moves the goods:
 individuals too, but they belong in your data and not in the ontology.
 
 **Is it only a word in a list?** Then the term can be the value itself: *Transport mode* can say that its values are the terms under
-*Transport mode*, and *Road transport* is one without an individual. See [Values of a class](../guides/engineers/ontology.md#values-of-a-class).
+*Transport mode*, and *Road transport* is one without an individual. See [Values of a class](../guides/engineers/ontology-rules.md#values-of-a-class).
 
 **The mistake to watch for** is an individual for what is really a kind. Make *Euro pallet* an individual of *Pallet*, and there is one euro
 pallet in the world. You can't say any more that pallet 77 is one. Ask: can I point at two of them? Then it is a class, and here a
@@ -717,7 +717,7 @@ pallet in the world. You can't say any more that pallet 77 is one. Ask: can I po
 **Two names can be one thing.** *Speedy Freight* and *Speedy Freight Ltd* count as perhaps the same company, until you say more. *Same
 as* says that they are one, and *Different from* that they surely aren't.
 
-**How to do it:** [Add individuals](../guides/engineers/ontology.md#add-individuals).
+**How to do it:** [Add individuals](../guides/engineers/ontology-rules.md#add-individuals).
 
 !!! abstract "Formal definition: `owl:NamedIndividual`"
 

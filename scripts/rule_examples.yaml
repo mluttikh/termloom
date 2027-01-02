@@ -129,7 +129,7 @@ value-twice:
   new: [by-road]
   say: >-
     *Road transport* is under *Transport mode*, so the term is the value already. See
-    [Values of a class](../guides/engineers/ontology.md#values-of-a-class).
+    [Values of a class](../guides/engineers/ontology-rules.md#values-of-a-class).
 
 property-domain-range:
   before: acmeo:hasDriver a owl:ObjectProperty .

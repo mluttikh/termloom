@@ -119,7 +119,7 @@ def test_no_field_becomes_a_statement_by_accident(digest, manifest):
 
 def test_both_files_join_in_one_graph(digest, manifest):
     """The question in the guide: which columns hold a property, by the property's name in the vocabulary."""
-    guide = (Path(__file__).parent.parent / "docs/guides/engineers/data.md").read_text(encoding="utf-8")
+    guide = (Path(__file__).parent.parent / "docs/reference/data.md").read_text(encoding="utf-8")
     query = re.search(r'graph\.query\("""(.*?)"""\)', guide, re.DOTALL).group(1)
     found = {tuple(map(str, row)) for row in (digest + manifest).query(query)}
     assert ("mart.fct_shipment", "shipper_key", "has shipper") in found and len(found) > 10

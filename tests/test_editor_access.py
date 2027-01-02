@@ -78,8 +78,8 @@ def test_the_editor_has_fixed_places_with_a_status_bar():
     switcher = (EDITOR / "switcher.js").read_text(encoding="utf-8")
     assert 'role: "combobox"' in switcher and 'role: "listbox"' in switcher and 'dispatchEvent(new Event("change"))' in switcher
     assert "switcher?.sync()" in body("setModule")
-    guide = (ROOT / "docs" / "contributing" / "index.md").read_text(encoding="utf-8")
-    assert "### Where things go" in guide
+    guide = (ROOT / "docs" / "contributing" / "design.md").read_text(encoding="utf-8")
+    assert "## Where things go" in guide
     assert "#where-things-go" in (ROOT / ".github" / "pull_request_template.md").read_text(encoding="utf-8")
 
 

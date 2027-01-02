@@ -70,7 +70,7 @@ the like.
 
 Is the class a list of words, such as the transport modes? Choose the term they are under at *Its values are the terms under*. Every term under
 it is then a value of the class, also one that you add later, and rules can use it. You don't make an individual for it as well. See
-[Values of a class](../engineers/ontology.md#values-of-a-class).
+[Values of a class](../engineers/ontology-rules.md#values-of-a-class).
 
 **+ Value** then adds a term there. For particular things, such as carriers, use **+ Individual**.
 

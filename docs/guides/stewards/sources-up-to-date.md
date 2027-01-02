@@ -68,4 +68,4 @@ opens an address within your company's network. It visits only sources that have
 Assistants that use [`termloom ai serve`](../engineers/agents.md) can search the sources and see what rests on each. So you can ask: *what do we base the definition of Euro pallet
 on?* or *what must we read again when EN 13698-1 changes?* They see what the website shows, so of an internal source only the title, the number and whom to ask.
 
-An assistant that proposes a change can [name its source](../engineers/agents.md#what-the-change-rests-on). It can only name one that is there, and it can't make a new one.
+An assistant that proposes a change can [name its source](../engineers/agents-changes.md#what-the-change-rests-on). It can only name one that is there, and it can't make a new one.

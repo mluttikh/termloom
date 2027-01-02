@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "src" / "termloom" / "templates" / "site" / "static"
 KIT = ROOT / "docs" / "design-kit"
 
-# The classes the kit has a look for: docs/contributing (The design kit) says what each is for.
+# The classes the kit has a look for: docs/contributing/design.md (The design kit) says what each is for.
 PARTS = {"muted", "small", "btn", "primary", "ghost", "danger", "input", "badge", "s-approved", "s-draft", "s-deprecated",
          "s-withdrawn", "chip", "card", "icon", "icon-end", "label", "hovercard", "hc-where", "hc-name", "hc-def", "hc-about",
          "hc-note", "explain", "explained"}

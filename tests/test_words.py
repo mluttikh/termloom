@@ -1,4 +1,4 @@
-"""One name per thing (docs/contributing/index.md, *One name per thing*): old names don't come back in the
+"""One name per thing (docs/contributing/design.md, *One name per thing*): old names don't come back in the
 editor, the website templates or the guides."""
 
 import re
@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PLACES = [ROOT / "src/termloom/editor", ROOT / "src/termloom/templates/site", ROOT / "docs"]
 # The changelog keeps history; the word list names the old names.
-SKIP = {ROOT / "docs/changelog.md", ROOT / "docs/contributing/index.md"}
+SKIP = {ROOT / "docs/changelog.md", ROOT / "docs/contributing/design.md"}
 OLD = [
     r"Table of all terms", r"Board by status", r"[Mm]ap to another vocabulary", r"[Gg]raph of the classes",
     r"Suggest an edit", r"Propose a change", r"Give feedback", r"Leave feedback", r"Other actions",
@@ -26,4 +26,4 @@ def test_old_names_are_gone():
                 continue
             text = path.read_text(encoding="utf-8")
             found += [f"{path.relative_to(ROOT)}: {m.group(0)}" for pattern in OLD for m in re.finditer(pattern, text)]
-    assert not found, "Use the names in docs/contributing/index.md:\n" + "\n".join(found)
+    assert not found, "Use the names in docs/contributing/design.md:\n" + "\n".join(found)

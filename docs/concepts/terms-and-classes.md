@@ -78,7 +78,7 @@ The individual points to its term with `dcterms:subject`, as a class does. What 
 thing itself. Libraries use this property for their lists of people and organisations, so their tools find the thing. Your files don't have it: termloom makes it from the link that is there. A class
 doesn't get it, because a class isn't one thing.
 
-A term that is a [value of a class](../guides/engineers/ontology.md#values-of-a-class), such as *Road transport*, has no second view: there the term is the value.
+A term that is a [value of a class](../guides/engineers/ontology-rules.md#values-of-a-class), such as *Road transport*, has no second view: there the term is the value.
 
 ## Which terms become a class
 
@@ -96,7 +96,7 @@ The last row shows that it depends on your questions, not on the word. Start wit
 [guide](pipeline.md#what-to-do-next) asks this of each term that your questions name, and remembers a *Keep it a term*.
 
 Sometimes a value needs to be there for rules or data too, such as *Rail* as a mode of transport. The term can be that value: the class
-*Transport mode* says that [its values](../guides/engineers/ontology.md#values-of-a-class) are the terms under *Transport mode*. For one
+*Transport mode* says that [its values](../guides/engineers/ontology-rules.md#values-of-a-class) are the terms under *Transport mode*. For one
 particular thing in the world that you record facts about, such as a carrier, make an [individual](building-blocks.md#individual).
 
 ## Where it is kept

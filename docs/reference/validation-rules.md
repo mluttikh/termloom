@@ -948,7 +948,7 @@ acmeo:TransportMode owl:equivalentClass [
 acme:road-transport skos:broader acme:transport-mode .
 ```
 
-*Road transport* is under *Transport mode*, so the term is the value already. See [Values of a class](../guides/engineers/ontology.md#values-of-a-class).
+*Road transport* is under *Transport mode*, so the term is the value already. See [Values of a class](../guides/engineers/ontology-rules.md#values-of-a-class).
 
 ### `value-term` { #value-term }
 

@@ -72,6 +72,7 @@ nav = [
       "guides/editor/classes-and-properties.md",
       "guides/editor/rules-and-definitions.md",
       "guides/engineers/ontology.md",
+      "guides/engineers/ontology-rules.md",
       "guides/engineers/competency-questions.md",
       "guides/engineers/test-cards.md",
       "guides/engineers/reasoner.md",
@@ -90,7 +91,9 @@ nav = [
     { "Connect it" = [
       "guides/editor/link-vocabularies.md",
       "guides/engineers/data.md",
+      "guides/engineers/data-together.md",
       "guides/engineers/agents.md",
+      "guides/engineers/agents-changes.md",
       "guides/engineers/term-picker.md",
     ] },
     { "Publish and run it" = [
@@ -130,12 +133,25 @@ nav = [
     "reference/labels-and-forms.md",
     "reference/website.md",
     "reference/sources.md",
+    "reference/data.md",
+    "reference/ai-server.md",
+    "reference/ai-yield.md",
+    "reference/foundation.md",
     "reference/ontology-digest.md",
     "reference/binding-manifest.md",
     "reference/python-api.md",
   ] },
   { "Changelog" = "changelog.md" },
-  { "Contributing" = ["contributing/index.md", "contributing/decisions.md", "contributing/usability-tests.md"] },
+  { "Contributing" = [
+    "contributing/index.md",
+    "contributing/documentation.md",
+    "contributing/design.md",
+    "contributing/code.md",
+    "contributing/editor.md",
+    "contributing/decisions.md",
+    "contributing/usability-tests.md",
+    "contributing/releasing.md",
+  ] },
 ]
 
 [project.theme]
@@ -241,3 +257,55 @@ markdown_description = "termloom keeps a SKOS vocabulary in a Git repository, on
 "guides/stewards/publishing.md#other-facts" = "reference/website.md#other-facts"
 "guides/stewards/usage-rules.md#module-guidance" = "guides/stewards/module-guidance.md#module-guidance"
 "guides/stewards/usage-rules.md#experts" = "guides/stewards/module-guidance.md#experts"
+"guides/engineers/data.md#in-the-editor-and-on-pull-requests" = "guides/engineers/data-together.md#in-the-editor-and-on-pull-requests"
+"guides/engineers/data.md#answer-what-data-asks-for" = "guides/engineers/data-together.md#answer-what-data-asks-for"
+"guides/engineers/data.md#work-beside-the-datas-editor" = "guides/engineers/data-together.md#work-beside-the-datas-editor"
+"guides/engineers/data.md#on-the-websites" = "guides/engineers/data-together.md#on-the-websites"
+"guides/engineers/data.md#on-the-website" = "reference/data.md#on-the-website"
+"guides/engineers/data.md#link-to-the-datas-own-website" = "reference/data.md#link-to-the-datas-own-website"
+"guides/engineers/data.md#what-a-source-shows" = "reference/data.md#what-a-source-shows"
+"guides/engineers/data.md#both-files-as-rdf" = "reference/data.md#both-files-as-rdf"
+"guides/engineers/data.md#what-the-checks-say" = "reference/data.md#what-the-checks-say"
+"guides/engineers/data.md#relationships-and-foreign-keys" = "reference/data.md#relationships-and-foreign-keys"
+"guides/engineers/ontology.md#add-rules" = "guides/engineers/ontology-rules.md#add-rules"
+"guides/engineers/ontology.md#full-definitions" = "guides/engineers/ontology-rules.md#full-definitions"
+"guides/engineers/ontology.md#keys-and-kinds-without-overlap" = "guides/engineers/ontology-rules.md#keys-and-kinds-without-overlap"
+"guides/engineers/ontology.md#values-of-a-class" = "guides/engineers/ontology-rules.md#values-of-a-class"
+"guides/engineers/ontology.md#add-individuals" = "guides/engineers/ontology-rules.md#add-individuals"
+"guides/engineers/ontology.md#on-the-website" = "reference/website.md#the-page-of-a-class-or-property"
+"guides/engineers/agents.md#let-it-propose-changes" = "guides/engineers/agents-changes.md"
+"guides/engineers/agents.md#what-the-change-rests-on" = "guides/engineers/agents-changes.md#what-the-change-rests-on"
+"guides/engineers/agents.md#a-change-to-an-article" = "guides/engineers/agents-changes.md#a-change-to-an-article"
+"guides/engineers/agents.md#what-the-assistant-can-ask" = "reference/ai-server.md#the-tools"
+"guides/engineers/agents.md#context-packs" = "reference/ai-server.md#context-packs"
+"guides/engineers/agents.md#articles" = "reference/ai-server.md#articles"
+"guides/engineers/agents.md#does-it-help" = "reference/ai-server.md#does-a-warning-about-old-articles-help"
+"guides/engineers/agents.md#data" = "reference/ai-server.md#data"
+"guides/engineers/agents.md#how-fast" = "reference/ai-server.md#how-fast"
+"guides/engineers/foundation.md#licenses" = "reference/foundation.md#licenses"
+"contributing/index.md#the-documentation" = "contributing/documentation.md"
+"contributing/index.md#screenshots" = "contributing/documentation.md#screenshots"
+"contributing/index.md#colours-radii-and-fonts" = "contributing/design.md#colours-radii-and-fonts"
+"contributing/index.md#components" = "contributing/design.md#components"
+"contributing/index.md#the-design-kit" = "contributing/design.md#the-design-kit"
+"contributing/index.md#where-things-go" = "contributing/design.md#where-things-go"
+"contributing/index.md#voice" = "contributing/design.md#voice"
+"contributing/index.md#one-name-per-thing" = "contributing/design.md#one-name-per-thing"
+"contributing/index.md#speed" = "contributing/code.md#speed"
+"contributing/index.md#layers" = "contributing/code.md#layers"
+"contributing/index.md#one-engine" = "contributing/code.md#one-engine"
+"contributing/index.md#the-projects-data" = "contributing/code.md#the-projects-data"
+"contributing/index.md#the-python-api" = "contributing/code.md#the-python-api"
+"contributing/index.md#what-fields-are-called" = "contributing/code.md#what-fields-are-called"
+"contributing/index.md#one-edit-one-result" = "contributing/code.md#one-edit-one-result"
+"contributing/index.md#one-description-of-a-change" = "contributing/code.md#one-description-of-a-change"
+"contributing/index.md#one-page" = "contributing/editor.md#one-page"
+"contributing/index.md#the-editors-files" = "contributing/editor.md#the-editors-files"
+"contributing/index.md#types-in-the-editors-javascript" = "contributing/editor.md#types-in-the-editors-javascript"
+"contributing/index.md#lens-the-connections-picture" = "contributing/editor.md#lens-the-connections-picture"
+"contributing/index.md#diff-mode" = "contributing/editor.md#diff-mode"
+"contributing/index.md#the-reasoner" = "contributing/editor.md#the-reasoner"
+"contributing/index.md#test-cards-and-the-consequence-panel" = "contributing/editor.md#test-cards-and-the-consequence-panel"
+"contributing/index.md#what-a-word-of-the-forms-means" = "contributing/editor.md#what-a-word-of-the-forms-means"
+"contributing/index.md#saved-pictures" = "contributing/editor.md#saved-pictures"
+"contributing/index.md#releasing-termloom" = "contributing/releasing.md"

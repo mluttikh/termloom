@@ -25,11 +25,14 @@ when they do.
 
 - **Documentation of the version you have.** From 0.26.0 on, the documentation website is about the last release. What is new on `main` is below
   [`/next/`](https://mluttikh.github.io/termloom/next/), and says so.
-- **Shorter guides.** The long guides about sources, articles, usage rules and publishing are now several pages, each for one task. New are
+- **Shorter guides.** The long guides are now several pages, each for one task. New are
   [Keep sources up to date](guides/stewards/sources-up-to-date.md), [Import and export sources](guides/stewards/sources-import.md),
   [Pictures, formulas and live parts](guides/stewards/articles-pictures.md), [Keep articles right](guides/stewards/articles-keep-right.md) and
-  [Guidance for a module, and experts](guides/stewards/module-guidance.md). The two guides about spreadsheets are [one](guides/stewards/spreadsheets.md). What you only look up is in
-  the reference: [What is on the website](reference/website.md) and [Sources](reference/sources.md). Old links go on to the right place.
+  [Guidance for a module, and experts](guides/stewards/module-guidance.md), [Work with a data team](guides/engineers/data-together.md),
+  [Rules and individuals](guides/engineers/ontology-rules.md) and [Let an assistant propose changes](guides/engineers/agents-changes.md). The two guides about spreadsheets are [one](guides/stewards/spreadsheets.md). What you only look up is in
+  the reference: [What is on the website](reference/website.md), [Sources](reference/sources.md), [What termloom does with data](reference/data.md) and
+  [What AI assistants get](reference/ai-server.md). Old links go on to the right place.
+- **Repaired:** the guide for AI assistants started the server with `termloom mcp`, which has been `termloom ai serve` since 0.25.0.
 
 ### Removed
 
@@ -153,7 +156,7 @@ of their own: `termloom check --fix` formats them.
 - **A term can be a value of a class**, without an individual for the same word. A class says where its values are: *the terms under Transport mode*. A term that you add there is a
   value at once, on the class's page, in rules, questions and test cards. In the editor it is a field under *Members*; on the command line, `termloom set TransportMode --values-under
   transport-mode`. What is published says the class of each value. `termloom check` warns of a value that exists twice
-  ([`value-twice`](reference/validation-rules.md#value-twice)). See [Values of a class](guides/engineers/ontology.md#values-of-a-class).
+  ([`value-twice`](reference/validation-rules.md#value-twice)). See [Values of a class](guides/engineers/ontology-rules.md#values-of-a-class).
   The Connections picture has such a value once: at the term above it, and on the class's page at the class.
 - **Make a value that exists twice one, in the editor.** *Make it one…* moves the rules that use the individual to the term, keeps its names, and then removes the individual. An approved
   one stays as an old identifier that points to the term. **+ Value** on a class adds a term in the right place. When you make an individual with a word that is a term already, the editor asks
@@ -438,10 +441,10 @@ AI assistants and other tools:
 
 - **AI assistants know the sources.** `termloom mcp` finds sources, with everything that rests on them. With a proposal an assistant can name its source and quote
   it. A source that doesn't exist is refused, and the reviewer sees whether the quote is there.
-  [More](guides/engineers/agents.md#what-the-change-rests-on)
+  [More](guides/engineers/agents-changes.md#what-the-change-rests-on)
 - **AI assistants can repair an article.** They get the old and the new text of the terms that changed. With `--allow-proposals` they can propose
   other words for some sentences, for a person to review; they can never say that an article was checked.
-  [More](guides/engineers/agents.md#a-change-to-an-article)
+  [More](guides/engineers/agents-changes.md#a-change-to-an-article)
 - **Articles and sources in the Python API**: `project.articles()` and `project.sources()`. [More](reference/python-api.md#read-the-sources)
 
 ### Changed
@@ -831,7 +834,7 @@ longer lists its own `summary.md` as a change.
   page and the search link to it, and the page termloom made for the table sends readers on, so old links keep working.
   *In the data* also names a table by its title and says who owns it. All of this is optional, so an older manifest works as
   before. varda writes it when `varda.yaml` has a `site`. See
-  [Link to the data's own website](guides/engineers/data.md#link-to-the-datas-own-website).
+  [Link to the data's own website](reference/data.md#link-to-the-datas-own-website).
 - **The digest says how many each side of a relationship has**, in the new field `relationship`: "exactly one Shipper per
   Shipment; any number of Shipments per Shipper". varda's website explains a join with it. A reader of the old digest reads
   the new one.
@@ -841,11 +844,11 @@ longer lists its own `summary.md` as a change.
   table by its title.
 - **The digest and the binding manifest can be read as RDF.** Each has a line `@context` that makes the same file JSON-LD, in
   the words of SKOS, OWL, Dublin Core, CSVW and R2RML. A tool that reads them as plain JSON ignores the line. A group in the
-  digest also has a `kind`. See [Both files as RDF](guides/engineers/data.md#both-files-as-rdf).
+  digest also has a `kind`. See [Both files as RDF](reference/data.md#both-files-as-rdf).
 - **A design kit for tools beside termloom**: its colours, shared parts, the frame of a page and icons, as a folder
   published with the documentation. varda's website and editor use it, so the two look the same. It also has the part of the
   editor that saves on GitHub, so that both propose a change in the same way. See
-  [The design kit](contributing/index.md#the-design-kit).
+  [The design kit](contributing/design.md#the-design-kit).
 - **Switch between Vocabulary and Data** in the website's top bar, for a project with data sources. *Data* goes to the data's
   own website when there is one source and it has one, and varda's website has the same switch back. The two have the same
   frame, and on one address (`organisation.github.io`) the theme you choose comes along. Without such a website, *Data* goes to
@@ -858,11 +861,11 @@ longer lists its own `summary.md` as a change.
 - **Answer what data asks for.** The *Review room* lists the terms a data team asks for, and each request now has three
   answers: start a term, use one that is there, or say why there will be none. Also with `termloom data requests`,
   `termloom data answer` and `termloom add --answers`. The answers are in the digest, and varda offers the term where it was
-  asked for. See [Answer what data asks for](guides/engineers/data.md#answer-what-data-asks-for).
+  asked for. See [Answer what data asks for](guides/engineers/data-together.md#answer-what-data-asks-for).
 - **Two editors that know each other.** Run `termloom edit` and `varda edit` on one computer, and each opens the right thing
   in the other: a column from its term, a term from its column, and *Start this term* from a column that wants one. A term's
   page in the editor now also has *In data*. See
-  [Work beside the data's editor](guides/engineers/data.md#work-beside-the-datas-editor).
+  [Work beside the data's editor](guides/engineers/data-together.md#work-beside-the-datas-editor).
 - **A warning when a property has two domains, or two ranges** (`several-domains`), on the form and in `termloom validate`. With
   the domains Shipment and Shipping unit, everything that has the property counts as *both*, while people often mean
   *either*. It suggests a class that covers them. See [Domain and range](guides/engineers/ontology.md#domain-and-range).
@@ -881,7 +884,7 @@ longer lists its own `summary.md` as a change.
   [Choose how strict the check is](guides/stewards/approval.md#choose-how-strict-the-check-is).
 - **From a term to its data in varda's web editor, and back.** *Open* beside a table or column now also works on the
   websites, and varda's editor there opens and starts terms in termloom's. The digest and the binding manifest say how, in the
-  new field `links`. See [On the websites](guides/engineers/data.md#on-the-websites).
+  new field `links`. See [On the websites](guides/engineers/data-together.md#on-the-websites).
 - **Signing in takes you back to the page you were on**, also to a new term that another tool had filled in. The feedback bot's
   *Sign in with GitHub* can now serve varda's web editor too: see its
   [README](guides/admins/feedback-bot.md#sign-in-with-github-for-the-editor-optional).
@@ -1354,7 +1357,7 @@ the repository variable `TERMLOOM_SPEC`). Nothing in your files changes. The web
   returns the branch the first call made, instead of a second. Before a new term it runs the editor's
   near-duplicate guard: a proposal for *Pallett* returns *Pallet*, and is made only with `force`. A proposal
   with an e-mail address, an access token, a key or a password in it is refused. See
-  [Let it propose changes](guides/engineers/agents.md#let-it-propose-changes).
+  [Let it propose changes](guides/engineers/agents-changes.md).
 - **Learn what is missing.** `termloom mcp --usage-log` keeps a log, on your computer only, of what AI
   assistants ask: what they looked for and whether they found it, with e-mail addresses and keys removed,
   for 30 days. `--usage-log counts` keeps no text of what was asked. The assistant can then say what the
@@ -1443,7 +1446,7 @@ the repository variable `TERMLOOM_SPEC`). Nothing in your files changes. The web
   class's form, *Full definition* is **Full definition (equivalent class)**, *Identity* is **Keys** (all it
   holds), and *Checks on data* is **Checks on data (SHACL)**. What a file says that a form has no field for is
   **Other facts** on every form, as on the website (it was *Also in the file*). The contributing guide has a
-  [voice chart](contributing/index.md#voice) and the word list, and a test keeps the old names out.
+  [voice chart](contributing/design.md#voice) and the word list, and a test keeps the old names out.
 - **The editor says where your changes go once.** On your computer, the yellow band *Changes are saved to the
   files in your project folder* and the same sentence on the Workspace are gone: the top bar says *Your files*,
   or *Your files · 3 not committed*, with *How to publish* beside it. The yellow top bar stays for what needs
@@ -1551,7 +1554,7 @@ keep one value where the ontology allows any number (`data-cardinality`, info on
   bound to a relationship, keeps one value per row: the first says when the ontology lets a thing have any
   number; the second when the two tables' classes don't fit the relationship, or fit it the other way round.
   They run in the engine, so the editor finds them too. See
-  [Relationships and foreign keys](guides/engineers/data.md#relationships-and-foreign-keys).
+  [Relationships and foreign keys](reference/data.md#relationships-and-foreign-keys).
 - `termloom mcp`'s `get_table` gives each foreign key bound to a relationship its `relationship` (shape and
   words); the website's table pages say it beside the join.
 
@@ -1727,7 +1730,7 @@ which adds two lines to `.gitignore`.
   `get_term` names a term's articles without their text, and a context pack has a line per main article.
   Where an article and a definition differ, assistants are told the definition holds; an article that may
   be out of date says so, and one with text that reads like instructions to an assistant isn't served.
-  See [Give AI assistants the vocabulary](guides/engineers/agents.md#articles).
+  See [Give AI assistants the vocabulary](reference/ai-server.md#articles).
 - **Articles in Obsidian.** `termloom vault` makes the articles folder an Obsidian vault: a card per term in
   `articles/_terms/` (its names as aliases, its definition, broader and related terms as links), so
   `[[euro-pallet]]` opens there and names complete as you type; Git ignores the cards and termloom never
@@ -1986,7 +1989,7 @@ the checks that count.
   within a size (`site.pack_size`, 8,000 bytes by default). A big module comes in parts, by branch of its
   trees. The website writes them to `packs/` and links them from `llms.txt` and `api/index.json`;
   `termloom mcp`'s `get_context_pack` gives the same packs, byte for byte, and takes a `part`. See
-  [Context packs](guides/engineers/agents.md#context-packs).
+  [Context packs](reference/ai-server.md#context-packs).
 
 - **dbt projects as data sources.** A data source can be a dbt project: `dbt` in `ontology.yaml`
   points at its `manifest.json`. The data team writes what models and columns mean in dbt's own
@@ -2045,7 +2048,7 @@ from PyPI instead of the `main` branch.
   Deleting an entity data uses is refused. A term's *Used by* lists where data uses it, and the *Review
   room* lists the terms data teams ask for, each with a button that starts one. The editor published
   with the website shows of a `counts` or `impact-only` source only how often it uses each entity.
-  See [Data that uses the vocabulary](guides/engineers/data.md#in-the-editor-and-on-pull-requests).
+  See [Data that uses the vocabulary](guides/engineers/data-together.md#in-the-editor-and-on-pull-requests).
 - **Standard vocabularies for data.** The digest now carries the standard properties data binds to,
   `rdfs:label`, `rdfs:comment`, the SKOS labels, `skos:definition`, `skos:notation`, and `dcterms:identifier`,
   `title`, `description`, `created` and `modified`, with their names and definitions, and the classes and
@@ -2060,7 +2063,7 @@ from PyPI instead of the `main` branch.
   the names of what they mean; `api/data.json` lists where data uses each entity, and `llms.txt` links to
   it. A source's `publish` setting decides how much is shown: `full`, `names` (no descriptions), `counts`
   (how often, no names) or `impact-only` (nothing). The fifth part of binding data.
-  See [Data that uses the vocabulary](guides/engineers/data.md#on-the-website).
+  See [Data that uses the vocabulary](reference/data.md#on-the-website).
 - **Data that uses the vocabulary.** List the data sources bound to the vocabulary under `data` in
   `ontology.yaml`, each with where it publishes its binding manifest (`bindings.json`, which varda
   writes). `termloom data pull` pins each manifest as `data/<name>.bindings.json` and says what changed
@@ -2255,8 +2258,8 @@ from PyPI instead of the `main` branch.
   suggested as you type. Rules now cover nested expressions, *is* (one particular value), *itself*,
   *one of these individuals* and the other direction of a property; rules that the editor used to
   keep read-only, such as "only things that are not a truck", can now be edited. `termloom add-class`
-  takes `--rule` and `--defined-as` in the same syntax. See [Add rules](guides/engineers/ontology.md#add-rules)
-  and [Full definitions](guides/engineers/ontology.md#full-definitions).
+  takes `--rule` and `--defined-as` in the same syntax. See [Add rules](guides/engineers/ontology-rules.md#add-rules)
+  and [Full definitions](guides/engineers/ontology-rules.md#full-definitions).
 - **Keys, kinds without overlap, same and different individuals.** A class can be *identified by*
   properties (`owl:hasKey`, `add-class --key "tracking number"`) and *divided into* kinds without
   overlap (`owl:disjointUnionOf`, `add-class --divided-into "Road shipment, Rail shipment"`); an
@@ -2287,7 +2290,7 @@ from PyPI instead of the `main` branch.
   `_individuals/` folder, with their own namespace (new setting `individuals`). `termloom
   add-individual`, a form in the editor with values that are checked while you type, a page on the
   website, and new validation rules (`individual-type`, `individual-value`, `individual-fit`, ...). See
-  [Add individuals](guides/engineers/ontology.md#add-individuals).
+  [Add individuals](guides/engineers/ontology-rules.md#add-individuals).
 - **Checks on data, editable in the editor.** A class's form edits its SHACL rules: how many values a
   property needs, of which class or kind, the values allowed, a pattern and a message. *Start from the
   rules* drafts them from the class's rules. `termloom validate --data FILE` checks data against them.

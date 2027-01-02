@@ -41,6 +41,24 @@ property, *Formal notation* has the same in Manchester syntax, as Protégé show
 Beside the page are its module's terms (or classes) as a tree, opened at this one, and *On this page*, which lists the page's parts and marks the one you are reading. On a narrow
 screen the tree steps aside.
 
+## The page of a class or property
+
+
+`termloom build` makes a page for every class, property and individual. A class page starts with a
+summary in plain words, by aspect: what it is (*Every Pallet is a Shipping unit*), what it has (its
+rules, also those of its broader classes: *Every Pallet carries: at least one Unit (as every Shipping
+unit)*) and what it can't be (*A Pallet is never also a Container*). Then come its examples (its
+individuals) and non-examples (classes beside it that nothing can also be), its place among the
+classes, its rules, its properties and those from each broader class (*Properties from Shipping
+unit*), the term it models, and **Used by**: the rules of other classes, the properties whose value it
+is, the SHACL rules that check it. Property pages say what the property links (*has carrier links
+Shipment to Carrier*), its characteristics and its chains. The term's page links back to the class. Module pages list the classes as a tree, and the Turtle download
+includes the ontology with its `owl:Ontology` header.
+
+Visitors can comment on classes and suggest changes, like on terms. The feedback goes to the module's
+steward. If you use the [feedback bot](../guides/admins/feedback-bot.md) and changed `ontology.iri`, set
+`ONTOLOGY_IRI` in its `wrangler.toml` too.
+
 ## Search and links
 
 - The **search box** (press `/` or ⌘K) finds as the editor does: names, other names and other languages, with a typo, and definitions. It also looks in the text of the articles:
@@ -131,7 +149,7 @@ Classes and properties are under `o/`, individuals under `i/`. Each page links t
   definitions, status and replacement, broader terms, domains and ranges;
 - `llms.txt` ([llmstxt.org](https://llmstxt.org)): what the vocabulary is and where to find what, for
   language models; `llms-full.txt` has every term, class and property in words;
-- `packs/<module>.md` and `.json`: each module's [context pack](../guides/engineers/agents.md#context-packs), its
+- `packs/<module>.md` and `.json`: each module's [context pack](ai-server.md#context-packs), its
   approved vocabulary within a size (`site.pack_size`, 8,000 bytes), for an assistant to read first; a big
   module's packs come in parts, by branch;
 - `.htaccess`: on an Apache server, a page's address without `.html` gives what the client asks for,

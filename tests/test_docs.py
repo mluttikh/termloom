@@ -79,7 +79,7 @@ def test_tutorial_commands_work(tmp_path):
     _run_pages(tmp_path, sorted(tutorial.glob("[12]-*.md")))
     assert (tmp_path / "roastery/dist/site/index.html").exists()
     follow((tutorial / "5-ontology.md").read_text(encoding="utf-8"), tmp_path / "roastery")
-    _run_pages(tmp_path / "roastery", [ROOT / "docs/guides/engineers/ontology.md"])
+    _run_pages(tmp_path / "roastery", [ROOT / "docs/guides/engineers" / f for f in ("ontology.md", "ontology-rules.md")])
 
 
 def _run_pages(folder: Path, pages: list[Path]) -> None:
@@ -166,3 +166,19 @@ def test_what_moved_leads_to_the_new_place():
             page, _, head = link.partition("#")
             full = normpath((file.relative_to(ROOT / "docs").parent / page).as_posix()) + (f"#{head}" if head else "")
             assert full not in moved, f"{file.name} links to {full}, which is now {moved.get(full)}"
+
+
+# Guides that may be longer than LONGEST words, each with the reason.
+LONGEST, LONGER = 1500, {}
+
+
+def test_no_guide_is_too_long():
+    """Nobody reads a long guide from start to end: split it by task, or move what people look up to the reference."""
+    long = {}
+    for page in (ROOT / "docs/guides").rglob("*.md"):
+        name = page.relative_to(ROOT / "docs/guides").as_posix()
+        n = len(page.read_text(encoding="utf-8").split())
+        if n > LONGEST and name not in LONGER:
+            long[name] = n
+        assert n > LONGEST or name not in LONGER, f"{name} is short enough now: take it out of LONGER"
+    assert not long, f"More than {LONGEST} words: {long}"

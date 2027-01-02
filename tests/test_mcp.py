@@ -560,7 +560,7 @@ def test_personal_data_and_secrets_are_refused(repo):
 
 
 def test_the_tool_texts_use_the_words_of_the_guides():
-    """The tools' descriptions and the server's instructions use the names in docs/contributing/index.md."""
+    """The tools' descriptions and the server's instructions use the names in docs/contributing/design.md."""
     from test_words import OLD
 
     server = mcp.Server(load_config(DEMO), proposals=True)

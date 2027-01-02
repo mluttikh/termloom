@@ -100,7 +100,7 @@ on the class's form (the first one with *Check*, beside *Add*). Each is a senten
 - under *More*: the only values allowed, a pattern the text must match, the message shown when data
   fails, and whether failing refuses the data, warns, or is only noted.
 
-*Start from the rules* drafts the checks from the class's [rules](ontology.md#add-rules) and the
+*Start from the rules* drafts the checks from the class's [rules](ontology-rules.md#add-rules) and the
 properties meant for it: *exactly 1 Shipper* becomes *at least 1, at most 1, Shipper*, and a weight of
 *at least 0* keeps that limit. Rules and
 checks look alike but differ. A rule says what is true, and a reasoner draws conclusions from it: a

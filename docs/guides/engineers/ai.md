@@ -31,6 +31,30 @@ ai:
 The key is never in `ontology.yaml`, only the name of the variable that holds it. termloom refuses a
 setting that looks like a key.
 
+## In the editor on your computer
+
+With `ai` switched on, `termloom edit` adds *Draft a definition*, *Suggest other names*, *Suggest a
+broader term* and *Draft translations* to a term's form, also while you create a new one. Each draft
+is shown as an *AI draft*; nothing is saved until you save the
+form. The editor on the website doesn't offer this, because it would need the key in the browser. There, AI
+suggestions arrive as feedback issues.
+
+Each draft is a tracked suggestion:
+
+- It shows what it would change: in a definition, the words it takes out are struck out and the words
+  it puts in are underlined.
+- Beside it is the checks' verdict: *Passes the checks*, or what the checks and the definition's hints
+  would say once it is kept (*It uses the name it defines*).
+- **Keep** fills the field. **Edit** fills it and puts the cursor in it: once you change the text it is
+  yours, and it isn't marked as AI's. **Discard** asks why (wrong meaning, too vague, too long, not our
+  style, already there, another reason).
+- **Compare three drafts** asks for three different definitions, side by side.
+- Other names and translations come as a list to tick: untick what you don't want, see what the field
+  becomes, and keep the rest at once.
+
+The reasons for discarding are counted when you save, in `provenance/_discarded.yaml`: how many of each
+kind and why, with no text and no names.
+
 ## On the command line
 
 ```bash
@@ -83,30 +107,6 @@ The workflow **AI suggestions** (`.github/workflows/ai-suggestions.yml`) runs `t
 `ontology.yaml` and the key as a repository secret, named as in `ai.key`. Once
 `ai` is there, `termloom upgrade` adds the workflow to the project.
 
-## In the editor on your computer
-
-With `ai` switched on, `termloom edit` adds *Draft a definition*, *Suggest other names*, *Suggest a
-broader term* and *Draft translations* to a term's form, also while you create a new one. Each draft
-is shown as an *AI draft*; nothing is saved until you save the
-form. The editor on the website doesn't offer this, because it would need the key in the browser. There, AI
-suggestions arrive as feedback issues.
-
-Each draft is a tracked suggestion:
-
-- It shows what it would change: in a definition, the words it takes out are struck out and the words
-  it puts in are underlined.
-- Beside it is the checks' verdict: *Passes the checks*, or what the checks and the definition's hints
-  would say once it is kept (*It uses the name it defines*).
-- **Keep** fills the field. **Edit** fills it and puts the cursor in it: once you change the text it is
-  yours, and it isn't marked as AI's. **Discard** asks why (wrong meaning, too vague, too long, not our
-  style, already there, another reason).
-- **Compare three drafts** asks for three different definitions, side by side.
-- Other names and translations come as a list to tick: untick what you don't want, see what the field
-  becomes, and keep the rest at once.
-
-The reasons for discarding are counted when you save, in `provenance/_discarded.yaml`: how many of each
-kind and why, with no text and no names.
-
 ## Where AI text came from
 
 When a person accepts text that AI drafted, termloom keeps a record of it: which term and field (name,
@@ -124,8 +124,7 @@ and isn't marked either.
 
 Commits that bring in AI text end with `Updated-using: AI`. On every pull request, the check *Where AI text
 came from* (`termloom ai record check`) fails when such a commit brought in text that is still there and has
-no record: AI text then can't arrive unmarked by accident. Projects made before this check existed can copy
-the step from a new project's `.github/workflows/ontology-checks.yml`.
+no record: AI text then can't arrive unmarked by accident.
 
 ```bash
 termloom ai record list     # the AI-drafted text that is still as accepted
@@ -134,24 +133,9 @@ termloom ai record prune    # remove the records of text people have since chang
 
 ## How well it works
 
-`termloom ai record yield` shows, for each of the eight kinds of suggestion, how AI suggestions fare in
-your project:
-
-| Column | What it counts |
-|---|---|
-| First pass | Of what the AI answered, the share that passed termloom's own checks. The rest never reaches a person: a synonym that is already another term's name, a broader term that would make a loop |
-| Offered | Suggestions offered for review: issues, and questions added to the questions files |
-| Accepted, Declined, Waiting | Issues accepted, closed without, and still open; a question counts as accepted once it has a query |
-| Changed first | Accepted after a steward changed the draft in the issue |
-| Acceptance | Accepted, of accepted and declined |
-| Used in the editor | Drafts used in `termloom edit` and saved as drafted |
-| Discarded in the editor | Drafts discarded in `termloom edit`, and why: `5 (3 too vague, 2 wrong meaning)` |
-| Still as accepted | Of the AI text accepted, the share nobody has changed since |
-
-The issues are read from GitHub, with `GITHUB_TOKEN` or the GitHub CLI's login; without them, the columns
-that depend on them show `?`. The workflow **AI suggestions** adds the table to the summary of every run,
-and runs once a week (Mondays) for the table alone. The first pass is counted for runs that open issues or
-add questions; drafts asked for in the editor are counted only when they are saved.
+`termloom ai record yield` shows how the suggestions fare in your project, for each of the eight kinds: how many passed termloom's own checks, how many were accepted, declined or
+changed first, how many drafts in the editor were used or discarded and why, and how much of the accepted text nobody has changed since. [Each column](../../reference/ai-yield.md) is
+explained in the reference. The workflow **AI suggestions** adds this report to the summary of every run, and runs once a week for the report alone.
 
 ## Good to know
 

@@ -35,7 +35,7 @@ runs them while someone types; `termloom check`, the website build and CI run th
 
 - **Why:** they were written twice before, and two versions drift apart. The browser can only run JavaScript.
 - **Cost:** Python needs a V8 package (`mini-racer`) or Node.js, and the engine's files may use nothing that only a
-  browser or Node.js has. See [One engine](index.md#one-engine).
+  browser or Node.js has. See [One engine](code.md#one-engine).
 
 ## 4. The editor has no build step and no framework
 
@@ -44,7 +44,7 @@ runs them while someone types; `termloom check`, the website build and CI run th
 - **Why:** `pip install termloom` is all a project needs, what runs is what you read, and there are no hundreds of
   packages to keep safe and up to date.
 - **Cost:** no compiler that finds mistakes. Three checks do that instead: oxlint, a
-  [type check](index.md#types-in-the-editors-javascript) of the plain files, and the tests.
+  [type check](editor.md#types-in-the-editors-javascript) of the plain files, and the tests.
 
 ## 5. Records of AI text are kept beside the terms, not in them
 
@@ -73,7 +73,7 @@ layer or one below it: files, model, adapters, changes, services, publishing, ap
   something far away.
 - **Cost:** what two layers need goes into the lower one, so some subjects are in two files: `questions.py` reads the
   competency questions and `pipeline.py` runs them. `tests/test_layers.py` refuses an import that points up. See
-  [Layers](index.md#layers).
+  [Layers](code.md#layers).
 
 ## 8. New rules are written in JavaScript only
 
@@ -94,7 +94,7 @@ through others.
 - **Why:** the screens read everything from one open object that `app.js` filled, so nobody could see what a screen needed,
   and no screen could be loaded or tested without all the others.
 - **Cost:** a screen that needs another one asks for it through `nav.js`, or the open form brings the function along.
-  `tests/test_layers.py` refuses a circle. See [The editor's files](index.md#the-editors-files).
+  `tests/test_layers.py` refuses a circle. See [The editor's files](editor.md#the-editors-files).
 
 ## 10. The Python API is small
 

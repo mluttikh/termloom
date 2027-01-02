@@ -57,7 +57,8 @@ New to this? First read [From words to an ontology](../concepts/pipeline.md). It
 
 - [Make classes and properties](editor/classes-and-properties.md)
 - [Write rules and full definitions](editor/rules-and-definitions.md)
-- [Build an ontology on top of the vocabulary](engineers/ontology.md): the same with commands and in the files
+- [Build an ontology on top of the vocabulary](engineers/ontology.md): classes and properties, with commands and in the files
+- [Rules and individuals](engineers/ontology-rules.md): the same for rules, full definitions, keys and individuals
 - [Competency questions](engineers/competency-questions.md): what the ontology must answer, checked on every change
 - [Test cards](engineers/test-cards.md): what the ontology must say, in plain sentences, checked on every change
 - [Run a reasoner](engineers/reasoner.md): what follows from your rules, and what contradicts them
@@ -82,7 +83,9 @@ To what others have, and to the places where the words are used.
 
 - [Link to other vocabularies](editor/link-vocabularies.md)
 - [Data that uses the vocabulary](engineers/data.md): tables and columns that say which term they mean
+- [Work with a data team](engineers/data-together.md): what a change does to the data, and terms that the data asks for
 - [Give AI assistants the vocabulary](engineers/agents.md): so that they look terms up before they write
+- [Let an assistant propose changes](engineers/agents-changes.md): on a branch of its own, for you to review
 - [Use the terms in other tools](engineers/term-picker.md): a field in any web form that lets people choose a term
 
 ## Publish and run it
