@@ -12,6 +12,12 @@ when they do.
 
 ### Added
 
+- **Where termloom fits.** A [page](concepts/context-layer.md) says what *semantic layer*, *context layer* and *context graph* mean, which part termloom does, and when
+  something else fits better.
+
+- **AI assistants: the newest protocol.** `termloom ai serve` also speaks version 2026-07-28 of the Model Context Protocol, which has no `initialize` any more. Assistants that
+  use an older version connect as before.
+
 - **Terms by subject.** The page *Terms* of the website has a second order, *By subject*: each module with its subjects, the largest first, and a bar and a
   number for how many terms are below. It works without JavaScript, on a phone and on paper.
 

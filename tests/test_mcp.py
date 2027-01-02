@@ -120,6 +120,47 @@ def test_an_unknown_protocol_version_gets_the_newest(server):
         mcp.PROTOCOL_VERSIONS[-1]
 
 
+def stateless(method: str, mid: int = 1, client: str = "test", **params) -> dict:
+    """A request of the protocol since 2026-07-28, which names its version itself."""
+    meta = {mcp.OWN + "protocolVersion": "2026-07-28", mcp.OWN + "clientInfo": {"name": client, "version": "1"},
+            mcp.OWN + "clientCapabilities": {}}
+    return {"jsonrpc": "2.0", "id": mid, "method": method, "params": {"_meta": meta, **params}}
+
+
+@pytest.mark.parametrize(("method", "params", "keys"), [
+    ("server/discover", {}, {"supportedVersions", "capabilities", "instructions", "ttlMs", "cacheScope"}),
+    ("tools/list", {}, {"tools", "ttlMs", "cacheScope"}),
+    ("tools/call", {"name": "get_term", "arguments": {"term": "pallet"}}, {"content", "structuredContent"}),
+    ("tools/call", {"name": "delete_everything"}, {"content", "isError"}),
+    ("tools/call", {"name": "get_term", "arguments": {"label": "pallet"}}, {"content", "isError"}),
+])
+def test_without_a_start_an_answer_has_what_the_protocol_asks(server, method, params, keys):
+    result = mcp.handle(server, stateless(method, **params))["result"]
+    assert set(result) == keys | {"resultType", "_meta"} and result["resultType"] == "complete"
+    assert result["_meta"][mcp.OWN + "serverInfo"]["name"] == "termloom"
+
+
+def test_both_ways_to_start_get_the_same(server):
+    old = rpc(server, "initialize", {"protocolVersion": "2025-06-18"})["result"]
+    new = mcp.handle(server, stateless("server/discover", client="other"))["result"]
+    assert new["supportedVersions"] == ["2026-07-28"] and new["instructions"] == old["instructions"]
+    assert new["_meta"][mcp.OWN + "serverInfo"] == old["serverInfo"]
+    assert server.client == "other 1"
+    called = {"name": "get_term", "arguments": {"term": "pallet"}}
+    assert mcp.handle(server, stateless("tools/call", **called))["result"]["content"] == \
+        rpc(server, "tools/call", called)["result"]["content"]
+
+
+def test_a_request_without_a_start_says_what_it_speaks(server):
+    def error(**meta):
+        return rpc(server, "server/discover", {"_meta": {mcp.OWN + k: v for k, v in meta.items()}})["error"]
+
+    assert error()["code"] == error(protocolVersion="2026-07-28")["code"] == -32602
+    other = error(protocolVersion="2025-11-25", clientCapabilities={})  # that one starts with initialize
+    assert other["code"] == -32022 and other["data"] == {"supported": ["2026-07-28"], "requested": "2025-11-25"}
+    assert [mcp.handle(server, stateless(m))["error"]["code"] for m in ("initialize", "ping")] == [-32601, -32601]
+
+
 def test_a_bad_call_is_an_error_the_agent_can_read(server):
     assert "no tool" in failing(server, "delete_everything")
     assert "Wrong arguments" in failing(server, "get_term", label="pallet")
